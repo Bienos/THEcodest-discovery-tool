@@ -173,7 +173,7 @@ function sheet(){
   <div class="end"><button class="go" id="tocall">Open the script</button><button data-copy="plain">Copy cheat sheet</button></div></div>
   ${b.warn?`<p class="note"><b>${/^(Their profile lists|The LinkedIn page)/.test(b.warn)?'Check the company.':'Check this is the right person.'}</b> ${esc(b.warn)}</p>`:''}${!p.found&&b.name&&!b.maybe?.length?`<p class="note"><b>I couldn’t confirm ${esc(b.name)} at this company.</b> The questions rest on the company and any text you pasted. Check their title before the call.</p>`:''}
   ${b.maybe?.length?`<div class="note"><b>Is one of these ${esc(b.name)}?</b> I couldn’t confirm that any of them work at this company, so I used none of them.<ul class="pick">${b.maybe.map((m,i)=>`<li><span>${link(m.url,m.title)}</span><button data-maybe="${i}">Use this one</button></li>`).join('')}</ul></div>`:''}
-  ${S.type!=='discovery'&&!S.prev.some(x=>Object.keys(x.notes).length)&&!S.src.paste.trim()?`<p class="note"><b>I don’t know what was said before this call.</b> Add your notes or their emails under “Change or update this sheet”, and the questions will build on them.</p>`:''}
+  ${S.type!=='discovery'&&!S.prev.some(x=>Object.keys(x.notes).length)&&!S.src.paste.trim()?`<p class="note"><b>I don’t know what was said before this call.</b> Add your notes or their emails under “Correct or update” below, and the questions will build on them.</p>`:''}
   <p style="font-size:18px;color:var(--navy);margin-top:14px">${esc(d.summary)}</p>${winBox(d)}
   <div class="tabs" role="tablist">${TABS.map(([k,t])=>`<button role="tab" id="tab-${k}" data-tab="${k}" aria-selected="${k===sheetTab}" aria-controls="pan-${k}">${t}${k==='ask'?` (${d.questions.length})`:''}</button>`).join('')}</div>
   ${TABS.map(([k])=>`<div role="tabpanel" id="pan-${k}" aria-labelledby="tab-${k}"${k===sheetTab?'':' hidden'}>${panel[k]}</div>`).join('')}</div>`;
@@ -201,11 +201,11 @@ function prep(){
   const form=`<div class="two" style="margin-bottom:14px">${src('name','Their name','First and last name, or their LinkedIn link','Jane Example')}${src('url','Company website','Or the company’s name or LinkedIn page','example.com')}</div>
   <details class="paste"${s.paste||(later&&!S.prev.length)?' open':''}><summary>${later?'What happened so far: your notes, their emails, the proposal':'Add anything else you have: an email, a job ad, notes (optional)'}</summary><textarea id="s-paste" data-src="paste" rows="4" aria-label="Text about them">${esc(s.paste)}</textarea></details>
   <div class="end block"><button class="go" id="research">${S.brief?'Update the call sheet':'Prepare me for this call'}</button>${S.brief?'<button id="anew">Search the web again too</button>':''}</div>`;
-  $('v-prep').innerHTML=`${journey()}${S.brief?'':`<h2>Who are you talking to?</h2><p class="lead">Type their name and the company website. The page finds them on LinkedIn, checks it’s the right person, reads their profile, posts, company page and recent news, then writes your plan and what to ask.</p>${form}`}
+  $('v-prep').innerHTML=`${label(S)||S.demo?`<div class="who"><p>Open now: <b>${esc(label(S))}</b></p><button class="go" data-new>New person</button></div>`:''}${journey()}${S.brief?'':`<h2>Who are you talking to?</h2><p class="lead">Type their name and the company website. The page finds them on LinkedIn, checks it’s the right person, reads their profile, posts, company page and recent news, then writes your plan and what to ask.</p>${form}`}
   <div class="end"><button id="stop" hidden>Stop</button><p id="status" role="status"></p></div><ul id="prog" class="prog" style="margin-top:14px" hidden></ul>
-  ${sheet()}${S.brief?`<details id="redo"><summary>Change or update this sheet</summary>${form}</details>`:''}
-  <div class="block" id="crm" style="margin-top:22px"><label class="f" for="crmq">${S.brief?'Prepare someone else from Pipedrive':'Or pick someone from Pipedrive'}<small>A person or a company. Prepare several in a row, they queue up.</small></label><div class="find"><input id="crmq" type="search" value="${esc(crmQ)}" autocomplete="off"><button id="crmgo">Find</button></div><div id="crmres"></div></div>
-  <div id="callbox"></div>
+  ${sheet()}${S.brief?`<details id="redo"><summary>Correct or update ${esc(first()||'this person')}’s sheet</summary>${form}</details>`:''}
+  <div id="callbox" style="margin-top:22px"></div>
+  <div class="block" id="crm"><label class="f" for="crmq">${S.brief?'Prepare someone else from Pipedrive':'Or pick someone from Pipedrive'}<small>A person or a company. Prepare several in a row, they queue up.</small></label><div class="find"><input id="crmq" type="search" value="${esc(crmQ)}" autocomplete="off"><button id="crmgo">Find</button></div><div id="crmres"></div></div>
   <details class="block" id="extra"><summary>What we do, call details and checklists</summary>${S.brief?'':`<div id="icpbox">${icpBox()}</div>`}${pitchBox()}
   <h3>Call details${S.brief?': filled in from the research, change anything that’s wrong':', if you’d rather fill them in by hand'}</h3>
   <div class="three">${t('company','Company','Used in your notes and email')}${t('contact','Contact’s first name','Used in your opening line')}
@@ -214,7 +214,7 @@ function prep(){
   <label class="ck"><input type="checkbox" id="c-bank" data-ctx="bank"${c.bank?' checked':''}><span>They’re a bank or another regulated firm. Add the risk, data and supplier questions.</span></label>
   <div id="card" style="margin-top:20px">${roleCard()}</div>
   <div class="two"><div><h3>Before you dial in</h3>${ck('p',kit().prep)}</div><div><h3>Never on a call</h3><ul>${NEVER.map(x=>`<li>${x}</li>`).join('')}</ul><p style="margin-top:12px"><b>Aim of a ${S.len}-minute ${kit().n.toLowerCase()} call:</b> ${kit().aim[S.len]}</p></div></div></details>
-  <div class="end">${S.brief?'':'<button class="go" id="tocall">Open the script</button>'}<button id="new">Start a new deal</button><button id="demo">Load a practice call</button>${window.claude?.hosted?'':'<button id="example">See a real example</button>'}</div>
+  <div class="end">${S.brief?'':'<button class="go" id="tocall">Open the script</button>'}<button id="demo">Load a practice call</button>${window.claude?.hosted?'':'<button id="example">See a real example</button>'}</div>
   <p class="dim" style="margin-top:14px">This page is internal, so don’t share your screen with it open. Calls and notes are saved privately to your account on this page, and only you can open them. LinkedIn is found and read through MONID, for about one US cent a person. Searches use only names, titles, companies and links. Your own notes go to Claude to write the questions, but not into any search. <span class="sync"></span></p>`;
   open.forEach(id=>{const e=$(id);if(e)e.open=true});grow();
   crmShow();stat();callList();syncNote();
@@ -238,7 +238,7 @@ async function crmPick(p,b){b.disabled=true;const c=fresh();c.len=S.len;c.type=S
 function callList(){const e=$('callbox');if(!e)return;const all=CALLS.filter(keep).sort((a,b)=>b.t-a.t),q=listQ.toLowerCase(),L=all.filter(c=>label(c).toLowerCase().includes(q)),show=listAll||q?L:L.slice(0,6);
   if(!all.length){e.innerHTML='';return}
   if(!$('calls'))e.innerHTML=`<div class="block"><h3 id="callh"></h3><input id="listq" type="search" aria-label="Search your calls" placeholder="Search your calls" value="${esc(listQ)}"><ul class="pick" id="calls"></ul></div>`;
-  $('callh').textContent=`Your calls (${all.length})`;$('listq').hidden=all.length<7;
+  $('callh').textContent=`Saved people and calls (${all.length})`;$('listq').hidden=all.length<7;
   const h=show.map(c=>`<li${c===S?' class="on"':''}><span><b>${esc(label(c))}</b><br><span class="dim">${kit(c).n}: ${state(c).toLowerCase()}</span></span><span class="end">${c===S?'<span class="dim">Open now</span>':`<button data-open="${esc(c.id)}">Open</button>`}<button data-del="${esc(c.id)}" aria-label="Remove ${esc(label(c))}">Remove</button></span></li>`).join('')+(show.length<L.length?`<li><button id="listall">Show all ${L.length}</button></li>`:'');
   if($('calls').dataset.h!==h){$('calls').innerHTML=h;$('calls').dataset.h=h}}
 function stat(msg){callList();const e=$('status');if(!e)return;const mine=job?.T===S,line=queue.indexOf(S);
@@ -416,7 +416,7 @@ document.addEventListener('click',async e=>{
   else if(b.id==='shut')drawer(false);
   else if(b.id==='demo'){const x=load(DEMO);x.demo=true;swap(x,'Practice call loaded');location.hash='call'}
   else if(b.id==='example'){try{const r=await fetch('example.json');if(!r.ok)throw 0;const x=load(await r.json());x.id='example';swap(x,'Real example loaded');location.hash='prep';scrollTo(0,0)}catch{toast('The example isn’t available here')}}
-  else if(b.id==='new')swap(fresh(),'New deal started');
+  else if('new' in d){sheetTab='ask';if(view!=='prep')location.hash='prep';swap(fresh(),'Ready for a new person. The last one is saved.');scrollTo(0,0);$('s-name')?.focus({preventScroll:true})}
   else if(b.id==='undo'&&undo){const f=undo;undo=null;$('toast').hidden=true;f()}
 });
 document.addEventListener('input',e=>{
@@ -446,7 +446,11 @@ document.addEventListener('keydown',e=>{
 addEventListener('hashchange',()=>{show();scrollTo(0,0)});
 function boot(d){let l=null;try{l=JSON.parse(localStorage.getItem(KEY))}catch{}
   try{CALLS=(JSON.parse(localStorage.getItem(LIB))||[]).filter(x=>x&&x.ctx).map(load)}catch{CALLS=[]}
-  S=load(d&&d.ctx?d:l);const same=CALLS.findIndex(c=>c.id===S.id);if(same>=0)CALLS[same]=S;else if(keep(S))CALLS.push(S);strip();show();
+  S=load(d&&d.ctx?d:l);
+  let here=true;try{here=!!sessionStorage.getItem(KEY);sessionStorage.setItem(KEY,'1')}catch{}
+  const busyCall=/^#(call|wrapup)$/.test(location.hash)||(S.timer.at&&Date.now()-S.timer.at<3*36e5);
+  if(!here&&!busyCall&&!(d&&d.ctx)){if(keep(S)&&!CALLS.some(c=>c.id===S.id))CALLS.push(S);S=fresh()}
+  const same=CALLS.findIndex(c=>c.id===S.id);if(same>=0)CALLS[same]=S;else if(keep(S))CALLS.push(S);strip();show();
   document.addEventListener('visibilitychange',()=>document.hidden&&flush());addEventListener('pagehide',flush);
   Promise.all([window.claude?.use?.('db'),window.claude?.use?.('user')]).then(async([db,user])=>{const id=db&&user&&await user.id();if(!id){synced='local';return syncNote()}
     col=db.collection('data/users/'+id);col.onSnapshot(merge,e=>{synced='local';col=null;syncNote()})}).catch(()=>{synced='local';syncNote()});
