@@ -5,7 +5,7 @@ const LOGIN = note => `<!doctype html><html lang="en-GB"><meta charset="utf-8"><
 const read = (req, max) => new Promise((ok, no) => { let n = 0; const parts = []; req.on('data', d => { n += d.length; if (n > max) { no({code: 'prompt_too_large', status: 413}); req.destroy(); } else parts.push(d); }); req.on('end', () => ok(Buffer.concat(parts).toString())); req.on('error', no); });
 
 async function start(cfg) {
-  const auth = require('./auth')(cfg), ask = require('./ai')(cfg), src = require('./sources')(cfg), calls = await require('./calls')(cfg.database), used = new Map();
+  const auth = require('./auth')(cfg), ask = cfg.ai ? require('./ai')(cfg) : null, src = require('./sources')(cfg), calls = await require('./calls')(cfg.database), used = new Map();
   const files = new Map(); for (const f of fs.readdirSync(PAGE, {recursive: true})) { const full = path.join(PAGE, f), type = TYPE[path.extname(f)]; if (type) files.set('/' + f.split(path.sep).join('/'), {type, body: fs.readFileSync(full)}); }
   files.set('/host.js', {type: TYPE['.js'], body: fs.readFileSync(path.join(__dirname, 'host.js'))});
   const index = files.get('/index.html'); index.body = Buffer.from(index.body.toString().replace('<script src="data.js">', '<script src="/host.js"></script>\n<script src="data.js">'));
@@ -25,8 +25,9 @@ async function start(cfg) {
       }
       if (at === '/logout' && m === 'POST') return reply(303, '', {location: '/login', 'set-cookie': auth.clear});
       if (!who) return at.startsWith('/api/') ? out({error: 'session_expired'}, 401) : reply(303, '', {location: '/login'});
-      if (at === '/api/me' && m === 'GET') return out({name: who, saves: !!calls});
+      if (at === '/api/me' && m === 'GET') return out({name: who, saves: !!calls, ai: !!ask});
       if (at === '/api/ask' && m === 'POST') {
+        if (!ask) return out({error: 'sampling_disabled'});
         const b = JSON.parse(await read(req, 2e5)); if (typeof b.prompt !== 'string' || !b.prompt.trim()) return out({error: 'bad_request'}, 400);
         const day = who + new Date().toISOString().slice(0, 10), n = used.get(day) || 0; if (cfg.limit && n >= cfg.limit) return out({error: 'rate_limited'}); if (used.size > 1000) used.clear(); used.set(day, n + 1);
         // Answers take minutes. Spaces keep the connection open and JSON ignores them.
@@ -47,4 +48,4 @@ async function start(cfg) {
   const stop = () => { server.close(() => calls?.close()); server.closeIdleConnections(); }; process.once('SIGTERM', stop); return {server, stop};
 }
 module.exports = start;
-if (require.main === module) { let cfg; try { cfg = require('./config')(); } catch (e) { console.error(e.message); process.exit(1); } start(cfg).then(() => console.log(`Listening on ${cfg.port}`), e => { console.error('Can’t start:', e.code || e.message); process.exit(1); }); }
+if (require.main === module) { let cfg; try { cfg = require('./config')(); } catch (e) { console.error(e.message); process.exit(1); } start(cfg).then(() => console.log(`Listening on ${cfg.port}. AI ${cfg.ai ? 'on' : 'off, add ANTHROPIC_API_KEY'}. LinkedIn ${cfg.monidKey ? 'on' : 'off'}. Pipedrive ${cfg.crmToken ? 'on' : 'off'}. Saving ${cfg.database ? 'in the database' : 'in the browser'}.`), e => { console.error('Can’t start:', e.code || e.message); process.exit(1); }); }

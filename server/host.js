@@ -10,5 +10,5 @@
     onSnapshot(next) { let last = ''; const pull = async () => { if (document.hidden) return; try { const rows = (await send('/api/calls', null, undefined, 'GET')).calls, now = JSON.stringify(rows.map(r => [r.id, r.t])); if (now !== last) { last = now; next({metadata: {fromCache: false}, docs: rows.map(r => ({id: r.id, data: () => r}))}); } } catch {} }; pull(); setInterval(pull, 20000); document.addEventListener('visibilitychange', pull); }
   })};
   const me = send('/api/me', null, undefined, 'GET');
-  window.claude = {hosted: true, use: async name => { const m = await me; return {sample, mcp, db: m.saves ? db : null, user: {id: async () => m.name}}[name] ?? null; }};
+  window.claude = {hosted: true, use: async name => { const m = await me; return {sample: m.ai ? sample : null, mcp, db: m.saves ? db : null, user: {id: async () => m.name}}[name] ?? null; }};
 }

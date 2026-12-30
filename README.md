@@ -47,8 +47,8 @@ The files in `page/` are the same in both.
 | Setting | What it is |
 | --- | --- |
 | `ACCESS_CODES` | Who can log in, as `name:code, name:code`. Each code needs 16 or more characters. Remove a person here to log them out everywhere |
-| `ANTHROPIC_API_KEY` | From the Claude Console. Pays for research and writing |
-| `MONID_API_KEY` | From app.monid.ai. Reads LinkedIn, about $0.006 a person |
+| `ANTHROPIC_API_KEY` | From the Claude Console. Pays for research and writing. Without it the script and notes work, but nothing is researched |
+| `MONID_API_KEY` | Optional. From app.monid.ai. Reads LinkedIn, about $0.006 a person |
 | `PIPEDRIVE_API_TOKEN` | Optional. Everyone who logs in can search what this token's owner can see, so use an account with limited access |
 | `SESSION_SECRET` | 32 or more random characters. Render makes this one |
 | `DATABASE_URL` | Optional Postgres. Without it, calls stay in the browser |
@@ -61,6 +61,8 @@ The files in `page/` are the same in both.
 2. Type the settings it asks for. Never put them in a file here.
 3. Check the prices it shows, then approve.
 4. Open the address, log in, and prepare one call before sharing it.
+
+**Free option.** Create a Web Service on the free plan instead, with build command `npm ci --omit=dev`, start command `npm start` and health check `/healthz`, and leave out `DATABASE_URL`. It sleeps when unused, so the first visit takes about a minute, and calls stay in each person's browser. Avoid Render's free database: it is deleted after a trial period.
 
 Later versions don't go live by themselves. Press **Manual Deploy** in Render when the tests have passed. To go back, use **Rollback** on the previous deploy.
 

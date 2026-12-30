@@ -171,6 +171,7 @@ function prep(){
   <p class="dim" style="margin-top:14px">This page is internal, so don’t share your screen with it open. Calls and notes are saved privately to your account on this page, and only you can open them. <span class="sync"></span>. LinkedIn is read through your MONID connector, for about one US cent or less per person. The web search uses only names, titles and links. Your own notes go to Claude to write the questions, but not into any search.</p>`;
   crmShow();stat();callList();syncNote();
 }
+const HOSTED=!!window.claude?.hosted,NOAI=HOSTED?'Research isn’t switched on yet. The AI key still needs adding.':'This works when the page is open in Claude.';
 let crmQ='',crmR=null,crmMsg='',listQ='',listAll=false;const queue=[];
 const state=c=>job?.T===c?'Preparing…':queue.includes(c)?'In line':c.brief?'Ready':c.err?'Needs a look':'Not prepared';
 function crmShow(){const e=$('crmres');if(!e)return;
@@ -178,7 +179,7 @@ function crmShow(){const e=$('crmres');if(!e)return;
 async function crmSearch(){const q=$('crmq').value.trim();crmQ=q;crmR=null;
   if(q.length<2)crmMsg='Type at least two letters.';else if(!mcp)crmMsg='Pipedrive works when this page is open in Claude.';
   else{crmMsg='Searching…';crmShow();try{const r=await crmFind(mcp,q);if(crmQ!==q)return;crmR=r;crmMsg=r.length?'':'Nobody found. Try the company name, or paste their LinkedIn link below.'}
-    catch(e){if(crmQ!==q)return;crmMsg={server_not_connected:'Pipedrive isn’t connected. Connect it in your Claude settings.',needs_reauth:'Reconnect Pipedrive in your Claude settings.',not_in_manifest:'Pipedrive wasn’t allowed on this page. Reload and allow it.',approval_required:'Pipedrive needs your approval. Press Find again and allow it.'}[e?.code]||'Pipedrive didn’t answer. Try again.'}}
+    catch(e){if(crmQ!==q)return;crmMsg={server_not_connected:HOSTED?'Pipedrive isn’t set up on this site yet.':'Pipedrive isn’t connected. Connect it in your Claude settings.',needs_reauth:'Reconnect Pipedrive in your Claude settings.',not_in_manifest:'Pipedrive wasn’t allowed on this page. Reload and allow it.',approval_required:'Pipedrive needs your approval. Press Find again and allow it.'}[e?.code]||'Pipedrive didn’t answer. Try again.'}}
   crmShow()}
 async function crmPick(p,b){b.disabled=true;const c=fresh();c.len=S.len;c.crm={person:p.id,org:p.org};c.src.name=p.li||p.name;c.ctx.contact=p.name.split(' ')[0];c.ctx.company=p.org;
   if(!p.li&&p.orgId)c.src.url=await crmCompany(mcp,p.orgId).catch(()=>'');
@@ -194,11 +195,11 @@ function callList(){const e=$('callbox');if(!e)return;const all=CALLS.filter(kee
 function stat(msg){callList();const e=$('status');if(!e)return;const mine=job?.T===S,line=queue.indexOf(S);
   $('research').disabled=mine||line>=0;$('stop').hidden=!(mine||line>=0);
   const P=(mine?job.steps:S.err?S.lastSteps:null)||[];$('prog').hidden=!P.length;$('prog').innerHTML=P.map(s=>`<li class="${s.state}">${esc(s.t)}<span>${{wait:'',run:'reading…',ok:'done',bad:esc(s.why||'skipped')}[s.state]}</span></li>`).join('');
-  e.textContent=mine?`Usually one to three minutes. You can leave this open and work on another call. ${mm(Math.floor((Date.now()-job.at)/1000))}`:line>=0?`In line, ${line+1} ahead of it.`:msg!==undefined?msg:S.err||S.note||(sample?'':'This works when the page is open in Claude. You can fill in the details by hand.')}
+  e.textContent=mine?`Usually one to three minutes. You can leave this open and work on another call. ${mm(Math.floor((Date.now()-job.at)/1000))}`:line>=0?`In line, ${line+1} ahead of it.`:msg!==undefined?msg:S.err||S.note||(sample?'':NOAI+' You can fill in the details by hand.')}
 const parts=T=>{const A=[classify(T.src.name),classify(T.src.url)].filter(Boolean),get=t=>A.find(x=>x.type===t);return{P:get('person'),K:get('company'),W:get('site'),N:get('name'),bad:get('badlink')}};
 const keyOf=p=>[p.P?.id||p.N?.id,p.K?.id||p.W?.id].filter(Boolean).join('|');
 // Puts a call in line. Returns a reason if it can't be prepared.
-function begin(T){if(!sample)return'This works when the page is open in Claude.';const p=parts(T);
+function begin(T){if(!sample)return NOAI;const p=parts(T);
   if(p.bad)return'That LinkedIn link isn’t a profile or company page. Open the profile and copy the address, for example linkedin.com/in/their-name.';
   if(!p.P&&!p.K&&!p.W)return p.N?'I need more than a name. Paste their LinkedIn link, or add the company’s LinkedIn page or website.':'Paste their LinkedIn profile, or add the company’s LinkedIn page or website.';
   if(job?.T===T||queue.includes(T))return'';T.err='';T.note='';queue.push(T);nextUp();return''}
