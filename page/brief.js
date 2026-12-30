@@ -32,9 +32,9 @@ ${company?`Company: ${company}\n`:''}${site?`Company website: ${site}`:''}
 Person: ${name||'not given'}
 ${hint?`Extra hint about the person (title or profile link): ${hint}`:''}
 
-Start with the company's own website: what it sells, its news or press page, and its careers page. Then search more widely.
+Start with the company's own website: what it sells, its news or press page, and its careers page. You have about 4 searches, so make each one count. LinkedIn and news headlines are looked up separately: use yours for the website, careers and engineering pages, technology, suppliers, and talks or interviews by the person.
 
-Search for: what the company does and its industry; size and head office; news from the last 12 months; what it is hiring for in engineering; its technology, products, launches, funding, regulation or partnerships; the programming languages, cloud and tools named in its job ads or engineering blog; who leads technology, product, delivery and procurement there; outside software suppliers it has named; and the person's current role, plus talks, articles or interviews about their work.
+Search for: what the company does and its industry; size and head office; major changes in the last 12 months; what it is hiring for in engineering; its technology, products, launches, funding, regulation or partnerships; the programming languages, cloud and tools named in its job ads or engineering blog; who leads technology, product, delivery and procurement there; outside software suppliers it has named; and the person's current role, plus talks, articles or interviews about their work.
 
 Rules:
 - Report only what you found on a page, with that page's URL. If you can't tell which page a fact came from, leave its url empty. If sources disagree, say so in "unsure". Never fill a gap from memory or by guessing. An empty field is better than a wrong one.
