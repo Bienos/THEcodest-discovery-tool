@@ -34,6 +34,12 @@ async function getCompany(mcp,url,signal){const o=await monid(mcp,'anyapi','/lin
 async function getCompanyPosts(mcp,slug,signal){if(!/^[a-z0-9][a-z0-9-]{0,99}$/i.test(slug))throw{code:'not_found'};
   const o=await monid(mcp,'litescrape','/linkedin/company-posts',{queryParams:{company:slug,limit:8}},.01,signal);
   return(o?.posts||[]).filter(p=>!p.reposted).map(p=>({text:cut(p.text||'',450),at:Date.parse(p.published_at)||0,url:okUrl(p.url)})).filter(p=>p.text&&recent(p.at)).sort((a,b)=>b.at-a.at).slice(0,6).map(p=>({...p,date:when(p.at)}))}
+async function getNews(mcp,company,person,signal){
+  const ask=(query,timeframe)=>monid(mcp,'anyapi','/google.news',{body:{query,timeframe,limit:20,max_cost_usd:.002}},.005,signal).then(o=>o?.data?.items||[]),q=s=>s.replace(/"/g,' ').trim().slice(0,80),got=new Set();
+  const [a,b]=await Promise.allSettled([person?ask(`"${q(person)}" ${q(company)}`,'3y'):[],ask(`"${q(company)}" (technology OR AI OR digital OR platform OR partnership OR launch OR hiring OR acquisition OR funding)`,'1y')]);
+  if(b.status==='rejected'&&!a.value?.length)throw b.reason;
+  const clean=l=>(l||[]).map(x=>({title:tidy(x.title,180),source:tidy(x.source,60),url:okUrl(x.url),at:(x.createdUtc||0)*1000,text:cut(x.snippet||'',260)})).filter(x=>x.title&&x.url&&isCompany(`${x.title} ${x.text} ${x.source}`,{name:company})&&!got.has(squash(x.title))&&got.add(squash(x.title))).sort((x,y)=>y.at-x.at);
+  return[...clean(a.value).slice(0,4),...clean(b.value).slice(0,14)].map(x=>({...x,date:when(x.at)}))}
 // Finding people and companies by name or website
 const words=s=>String(s||'').toLowerCase().replace(/ł/g,'l').replace(/ø/g,'o').replace(/æ/g,'ae').replace(/ß/g,'ss').normalize('NFD').replace(/[\u0300-\u036f]/g,'').split(/[^\p{L}\p{N}]+/u).filter(Boolean);
 const squash=s=>words(s).join('');

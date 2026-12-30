@@ -2,7 +2,7 @@
 
 Internal to The Codest. **Keep this repository private:** it contains list rates, the sales method and our ICP.
 
-A page that prepares and runs discovery calls. Type a person's name and their company's website, and it finds them on LinkedIn, researches both, and fills in a call sheet: who they are, a plan for the call, what to ask, likely objections, and what to say about us. A profile is used only when it shows a current job at that company. Otherwise the page lists possible matches for you to pick from. During the call it shows the script, a timer, notes and objection answers. Afterwards it writes the recap email and a Pipedrive note.
+A page that prepares and runs discovery calls. Type a person's name and their company's website, and it finds them on LinkedIn, reads their profile, posts, company page and recent news, and fills in a call sheet: who they are, a plan for the call, what to ask, likely objections, and what to say about us. A profile is used only when it shows a current job at that company. Otherwise the page lists possible matches for you to pick from. During the call it shows one question at a time. Tap what they said and it gives the next question. It also has the script, a timer and objection answers, and notes are optional. Afterwards it writes the recap email and a Pipedrive note.
 
 Live page: https://claude.ai/artifact/J71EMrZ2w87yfkTedXBWnq (private to its owner until shared)
 

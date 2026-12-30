@@ -1,5 +1,5 @@
 // LinkedIn through MONID and people through Pipedrive. Both are read-only, and only the calls the page needs are possible.
-const LOOKUPS = {'/linkedin.profile': ['anyapi', .01, .005], '/linkedin.profile_posts_thin': ['anyapi', .02, .006], '/linkedin.company': ['anyapi', .01, .003], '/linkedin/company-posts': ['litescrape', .01], '/google.search': ['anyapi', .005, .003]};
+const LOOKUPS = {'/linkedin.profile': ['anyapi', .01, .005], '/linkedin.profile_posts_thin': ['anyapi', .02, .006], '/linkedin.company': ['anyapi', .01, .003], '/linkedin/company-posts': ['litescrape', .01], '/google.search': ['anyapi', .005, .003], '/google.news': ['anyapi', .005, .002]};
 const json = async (url, opts, ms) => { let r; try { r = await fetch(url, {...opts, redirect: 'error', signal: AbortSignal.timeout(ms)}); } catch { throw {code: 'server_unavailable'}; } if (r.status === 401 || r.status === 403) throw {code: 'needs_reauth'}; if (r.status === 429) throw {code: 'rate_limited'}; const body = await r.json().catch(() => null); return {status: r.status, body}; };
 module.exports = ({monidKey, monidUrl, crmToken, crmUrl}) => ({
   async lookup(endpoint, input) {
@@ -7,6 +7,7 @@ module.exports = ({monidKey, monidUrl, crmToken, crmUrl}) => ({
     const [provider, maxCost, cap] = Object.hasOwn(LOOKUPS, endpoint) ? LOOKUPS[endpoint] : []; if (!provider) throw {code: 'bad_request'};
     let send;
     if (endpoint === '/google.search') { const query = String(input?.body?.query || ''); if (!/^site:linkedin\.com\/(in|company) [^\n:]{2,150}$/.test(query)) throw {code: 'bad_request'}; send = {body: {query, requireDirectLinks: true, max_cost_usd: cap}}; }
+    else if (endpoint === '/google.news') { const query = String(input?.body?.query || ''); if (!/^"[^"\n]{2,80}" [^\n]{2,160}$/.test(query)) throw {code: 'bad_request'}; send = {body: {query, timeframe: input.body.timeframe === '3y' ? '3y' : '1y', limit: 20, max_cost_usd: cap}}; }
     else if (cap) { const url = String(input?.body?.url || ''); if (!/^https:\/\/www\.linkedin\.com\/(in|company)\/[^\/?#\s]{1,200}\/?$/.test(url)) throw {code: 'bad_request'}; send = {body: {url, max_cost_usd: cap, ...(endpoint.endsWith('posts_thin') && {pages: 1})}}; }
     else { const company = String(input?.queryParams?.company || ''); if (!/^[a-z0-9][a-z0-9-]{0,99}$/i.test(company)) throw {code: 'bad_request'}; send = {queryParams: {company, limit: 8}}; }
     const headers = {authorization: `Bearer ${monidKey}`, 'content-type': 'application/json'};

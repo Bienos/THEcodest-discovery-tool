@@ -1,7 +1,7 @@
 {
 const $=i=>document.getElementById(i), KEY='codest-call-sheet-1', LIB='codest-call-sheet-calls-1';
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const fresh=()=>({id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),src:{url:'',name:'',hint:'',paste:''},brief:null,crm:null,err:'',t:0,up:0,pitch:'',ctx:{company:'',contact:'',role:'',need:'unsure',region:'',industry:'',group:'',bank:false,init:'',trigger:'',hypo:''},len:30,step:0,asked:{},notes:{},score:{},done:{},timer:{at:0,acc:0},demo:false});
+const fresh=()=>({id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),src:{url:'',name:'',hint:'',paste:''},brief:null,crm:null,err:'',t:0,up:0,pitch:'',ctx:{company:'',contact:'',role:'',need:'unsure',region:'',industry:'',group:'',bank:false,init:'',trigger:'',hypo:''},len:30,step:0,asked:{},heard:{},auto:{},notes:{},score:{},done:{},timer:{at:0,acc:0},demo:false});
 const VIEWS=['prep','call','wrapup','why'];
 let S=fresh(), undo=null, view='call', hideT=0, sample=null, mcp=null, canSearch=false, job=null, col=null, synced='', CALLS=[];
 // Calls live in CALLS. Each is kept in this browser at once, and in the viewer's own private part of the page's database when that's available.
@@ -66,7 +66,8 @@ function tick(){
   const p=$('pace');if(p){const end=TIMES[S.len][cur().id]*60;const from=start(cur())*60;p.textContent=!t?`Finish this step by ${mm(end)}`:t<from?`Ahead of time. This step is planned from ${mm(from)}`:t>end?`${mm(t-end)} over. Move on`:`${mm(end-t)} left for this step`;p.className=t>end?'late':''}
 }
 const asked=()=>Object.values(S.asked).filter(Boolean).length;
-const missing=()=>steps().flatMap(s=>s.notes.filter(k=>!n(k)&&!['attend','goal','next'].includes(k)).map(k=>({k,id:s.id})));
+const covered=(k,id)=>!!(n(k)||S.asked[COVERS[k]]||(!COVERS[k]&&Object.keys(S.asked).some(q=>S.asked[q]&&q.startsWith(id+'-'))));
+const missing=()=>steps().flatMap(s=>s.notes.filter(k=>!covered(k,s.id)&&!['attend','goal','next'].includes(k)).map(k=>({k,id:s.id})));
 
 function questions(s){
   const c=C(),r=[...s.ask.map(q=>typeof q==='function'?{t:q(c)}:typeof q==='string'?{t:q}:{t:q.t,tag:'Added from research'})];
@@ -79,9 +80,9 @@ function questions(s){
   if(s.bank&&S.ctx.bank)s.bank.forEach((t,i)=>all.push({t,k:`${s.id}-b${i}`,tag:'For a bank or regulated firm'}));
   return all;
 }
-const inp=k=>`<label class="f" for="n-${k}">${NOTES[k][0]}<small>${NOTES[k][1]}</small></label><textarea id="n-${k}" data-note="${k}">${esc(S.notes[k])}</textarea>`;
+const inp=(k,p='n')=>`<label class="f" for="${p}-${k}">${NOTES[k][0]}<small>${NOTES[k][1]}</small></label><textarea id="${p}-${k}" data-note="${k}">${esc(S.notes[k])}</textarea>`;
 const m=(k,alt)=>n(k)?`<mark>${esc(n(k).replace(/^[“"]+|[.”"]+$/g,''))}</mark>`:`<mark class="gap">${alt}</mark>`;
-const recap=()=>`Let me play back what I’ve heard. Your priority is ${m('success','the outcome')}. The date that matters is ${m('date','the date')}. The main constraint appears to be ${m('problem','the problem')}, and the cost is ${m('impact','what it costs')}. Your team will keep ${m('owns','what stays with them')}. Before recommending a model, we should validate ${m('unknown','what we don’t know yet')}. Is that accurate?`;
+const recap=()=>`Let me play back what I’ve heard. Your priority is ${m('success','the outcome')}. The date that matters is ${m('date','the date')}. The main constraint appears to be ${m(n('problem')?'problem':'cause','the problem')}, and the cost is ${m('impact','what it costs')}. Your team will keep ${m('owns','what stays with them')}. Before recommending a model, we should validate ${m('unknown','what we don’t know yet')}. Is that accurate?`;
 const EXTRA={
   intro:()=>`${S.brief?.draft.opener?`<div class="sig"><p><b>To break the ice:</b> “${esc(S.brief.draft.opener)}”</p></div>`:''}<details><summary>If they ask what we do</summary><p class="big">“${esc(pitch())}”</p></details>`,
   insight:()=>`<div class="sig"><p class="lab">Then play it back and ask</p><div class="say" style="margin:0">“${n('problem')?`So ${m('problem','')}. Have I got that right?`:'Let me check I’ve understood. Have I got that right?'} ${esc(S.brief?.draft.insight||need().i)}”</div></div>`,
@@ -92,27 +93,45 @@ const EXTRA={
    <p style="margin-top:10px">Some backend technologies are lower, so check the full card. Anything off the card goes to Finance first.</p></details>`,
   close:()=>`<div class="sig"><p class="lab">Then recommend one next step</p><div class="say" style="margin:0">“Here’s what I’d suggest: ${esc(need().s)}. Does that sound right, and can we find a time now?”</div></div>`};
 
+// The live prompter: one question at a time, then the right follow-up for what they said.
+const answers=s=>[...(S.brief?.draft.listen||[]).map((x,i)=>({k:`${s.id}-h${i}`,step:x.step,say:x.say,ask:[x.ask],mine:true})).filter(x=>x.step===s.id),...HEARD[s.id].map(([say,ask,note,text],i)=>({k:`${s.id}-r${i}`,say,ask,note,text}))];
+function nowAsk(s){
+  const A=answers(s).filter(a=>S.heard[a.k]).sort((a,b)=>S.heard[b.k]-S.heard[a.k]);
+  for(const a of A)for(const[i,t]of a.ask.entries())if(!S.asked[`${a.k}-${i}`])return{k:`${a.k}-${i}`,t,tag:`Because they said “${a.say}”`};
+  return questions(s).find(q=>!S.asked[q.k])||null}
+function askBox(){const e=$('ask');if(!e)return;const s=cur(),q=nowAsk(s),l=steps(),nx=l[l.indexOf(s)+1];
+  e.innerHTML=`<p class="lab">Ask now</p>${q?`<div class="say" id="nowq">“${esc(q.t)}”${q.tag?`<em>${esc(q.tag)}</em>`:''}</div><button class="go" data-asked="${esc(q.k)}">Asked, next question</button>`:`<div class="say" id="nowq">${nx?`You’ve covered this step. Move on to ${nx.tab}.`:'You’ve covered everything. Book the next step before you hang up.'}</div>`}
+  <p class="lab" style="margin-top:20px">What did they say?</p><div class="hear">${answers(s).map(a=>`<button data-heard="${a.k}" aria-pressed="${!!S.heard[a.k]}">${esc(a.say)}</button>`).join('')}</div>`}
+function hear(k){const s=cur(),A=answers(s),a=A.find(x=>x.k===k);if(!a)return;
+  if(S.heard[k]){delete S.heard[k];a.ask.forEach((_,i)=>delete S.asked[`${k}-${i}`])}else S.heard[k]=Date.now();
+  // Taps leave a note, but never over something typed.
+  if(a.note&&(!n(a.note)||n(a.note)===S.auto[a.note])){const v=A.filter(x=>x.note===a.note&&S.heard[x.k]).map(x=>x.text).join('; ');S.notes[a.note]=S.auto[a.note]=v;const t=$('n-'+a.note);if(t)t.value=v}
+  save();askBox();side();$('ask').querySelector(`[data-heard="${k}"]`)?.focus({preventScroll:true})}
+const useNews=()=>(S.brief?.draft.news||[]).filter(x=>x.say);
+const bringUp=id=>{const M=id==='open'?S.brief?.draft.mentions||[]:id==='context'?useNews().slice(0,3):[];return M.length?`<div class="sig"><p class="lab">${id==='open'?'Worth mentioning':'News you can bring up'}</p>${M.map(x=>`<p>“${esc(x.say)}” ${x.url?link(x.url,x.date||'source'):''}</p>`).join('')}</div>`:''};
 function call(){
+  const noting=!!document.querySelector('#mynotes[open]');
   const s=cur(),c=C(),l=steps(),i=l.indexOf(s),nx=l[i+1],last=s.id==='close';
   const say=last?recap():esc(s.say(c)), br=S.len===15&&s.bridge15?s.bridge15:s.bridge?.(c);
-  $('v-call').innerHTML=`<div class="call"><div><p class="lab">Say</p>
-  <div class="say" id="say">“${say}”${s.pause?'<em>Then stop. Count to four.</em>':''}${last?'<em>Underlined parts are your notes. Say them in your own words.</em>':''}</div>
-  <p class="lab">Ask, one at a time</p>${questions(s).map(q=>`<label class="q"><input type="checkbox" id="q-${q.k}" data-q="${q.k}"${S.asked[q.k]?' checked':''}><span>${esc(q.t)}${q.tag?`<small>${esc(q.tag)}</small>`:''}</span></label>`).join('')}
+  $('v-call').innerHTML=`<div class="call"><div class="first"><p class="lab">Say</p>
+  <div class="say" id="say">“${say}”${s.pause?'<em>Then stop. Count to four.</em>':''}${last?'<em>Underlined parts are your notes. Say them in your own words.</em>':''}</div>${bringUp(s.id)}</div>
+  <div class="right"><div id="ask" aria-live="polite"></div></div>
+  <div class="rest"><p class="lab">All questions in this step</p>${questions(s).map(q=>`<label class="q"><input type="checkbox" id="q-${q.k}" data-q="${q.k}"${S.asked[q.k]?' checked':''}><span>${esc(q.t)}${q.tag?`<small>${esc(q.tag)}</small>`:''}</span></label>`).join('')}
   ${['insight','close'].includes(s.extra)?EXTRA[s.extra]():''}
   <div class="sig"><p><b>Good sign:</b> ${s.good}</p><p><b>Warning sign:</b> ${s.bad} ${s.fix}</p></div>
   <details><summary>Go deeper</summary><ul class="dig">${s.dig.map(d=>`<li>${esc(d.t||d)}</li>`).join('')}</ul></details>
   ${s.extra&&!['insight','close'].includes(s.extra)?EXTRA[s.extra]():''}</div>
-  <div class="right"><div class="notes">${s.notes.map(k=>`<div>${inp(k)}</div>`).join('')}</div><div id="side"></div></div></div>`;
+  <div class="more"><details id="mynotes"${noting?' open':''}><summary>Write something down (optional)</summary><div class="notes">${s.notes.map(k=>`<div>${inp(k)}</div>`).join('')}</div></details><div id="side"></div></div></div>`;
   $('bridge').innerHTML=`<small id="pace"></small>${nx?`“${esc(br)}”`:'Book the next step before you hang up.'}`;
   $('next').innerHTML=nx?`Next<span class="wide">: ${nx.tab}</span>`:'Finish';$('back').disabled=!i;
-  side();tick();
+  askBox();side();tick();
 }
 function side(){
   const g=missing(),last=cur().id==='close',a=asked(),here=cur().notes,l=steps().map(s=>s.id),now=l.indexOf(cur().id);
   const list=last?g:g.filter(x=>l.indexOf(x.id)<now&&!here.includes(x.k)).slice(0,3);
   const e=$('side');if(!e)return;
-  e.innerHTML=`${S.demo?'<p class="lab">Practice example: company, people and notes are fictional</p>':''}<div class="known">${FIELDS.map(([t,k])=>{const h=k.filter(n).length;return`<div role="img" aria-label="${t}: ${h} of ${k.length} noted"><span>${t}</span><div class="bar">${k.map((_,i)=>`<i class="${i<h?'on':''}"></i>`).join('')}</div></div>`}).join('')}</div>
-  ${list.length?`<p class="lab">${last?'Still missing before you hang up':'Skipped earlier'}</p><div class="gaps">${list.map(x=>`<button data-gap="${x.k}" data-to="${x.id}">${NOTES[x.k][2]}</button>`).join('')}</div>`:last?'<p>You have a note for every field.</p>':''}
+  e.innerHTML=`${S.demo?'<p class="lab">Practice example: company, people and notes are fictional</p>':''}<div class="known">${FIELDS.map(([t,k])=>{const h=k.filter(x=>covered(x,STEPS.find(s=>s.notes.includes(x)).id)).length;return`<div role="img" aria-label="${t}: ${h} of ${k.length} covered"><span>${t}</span><div class="bar">${k.map((_,i)=>`<i class="${i<h?'on':''}"></i>`).join('')}</div></div>`}).join('')}</div>
+  ${list.length?`<p class="lab">${last?'Still to ask before you hang up':'You haven’t asked yet'}</p><div class="gaps">${list.map(x=>`<button data-gap="${x.k}" data-to="${x.id}">${NOTES[x.k][2]}</button>`).join('')}</div>`:last?'<p>You’ve covered everything.</p>':''}
   <p style="margin-top:10px;font-size:14px">${a>16?`${a} questions asked. Listen more, ask less.`:`${a} questions asked. Aim for 12 to 16.`} <span class="sync"></span></p>`;syncNote();
 }
 function roleCard(){const r=role(),x=need(),g=REGIONS[S.ctx.region];
@@ -143,7 +162,8 @@ function sheet(){
   ${planBox(d)}
   ${li.person?`<div class="two"><div><h3>Their career</h3>${d.background?`<p>${esc(d.background)}</p>`:''}<ul>${[...li.person.now,...li.person.past].slice(0,5).map(x=>`<li><b>${esc(x.title)}</b>, ${esc(x.company)} <span class="dim">${esc([x.from,x.to].filter(Boolean).join(' to '))}</span></li>`).join('')}</ul>${li.person.articles?.length?`<p style="margin-top:8px"><b>They wrote:</b> ${li.person.articles.map(a=>`${a.url?link(a.url,a.title):esc(a.title)} <span class="dim">${esc(a.where)}</span>`).join('; ')}</p>`:''}<p style="margin-top:8px">${link(li.person.url,'Open their LinkedIn')}</p></div>
   <div><h3>Worth mentioning</h3>${d.mentions?.length?`<ul>${d.mentions.map(m=>`<li>“${esc(m.say)}” ${m.url?link(m.url,m.date||'post'):''}</li>`).join('')}</ul>`:'<p>No recent work posts to bring up.</p>'}</div></div>`:''}
-  <div class="two"><div><h3>${li.person?'News and hiring':'What’s public about them'}</h3>${p.about?`<p>${esc(p.about)} ${link(p.url,host(p.url))}</p>`:''}<ul>${R.facts.map(f=>`<li>${esc(f.text)}${f.date?` <span class="dim">${esc(f.date)}</span>`:''} ${f.url?link(f.url,host(f.url)):'<span class="dim">no source, check it</span>'}</li>`).join('')||'<li>Nothing extra found on the web.</li>'}</ul>
+  ${d.news?.length?`<div class="block"><h3>News you can use</h3><ul>${d.news.filter(x=>!x.careful).map(x=>`<li>${link(x.url,x.title)} <span class="dim">${esc([x.source,x.date].filter(Boolean).join(', '))}</span><br>${esc(x.why)}${x.say?`<br><b>Say:</b> “${esc(x.say)}”`:''}</li>`).join('')}</ul>${d.news.some(x=>x.careful)?`<p class="lab" style="margin-top:12px">Know about it, but don’t raise it</p><ul>${d.news.filter(x=>x.careful).map(x=>`<li>${link(x.url,x.title)} <span class="dim">${esc([x.source,x.date].filter(Boolean).join(', '))}</span><br>${esc(x.why)}</li>`).join('')}</ul>`:''}</div>`:''}
+  <div class="two"><div>${li.company?.about?`<h3>The company</h3><p>${esc(li.company.about)}</p><p style="margin-bottom:16px">${li.company.founded?`Founded ${li.company.founded}. `:''}${link(li.company.url,'Open their company page')}</p>`:''}<h3>${li.person?'More from the web':'What’s public about them'}</h3>${p.about?`<p>${esc(p.about)} ${link(p.url,host(p.url))}</p>`:''}<ul>${R.facts.map(f=>`<li>${esc(f.text)}${f.date?` <span class="dim">${esc(f.date)}</span>`:''} ${f.url?link(f.url,host(f.url)):'<span class="dim">no source, check it</span>'}</li>`).join('')||'<li>Nothing extra found on the web.</li>'}</ul>
    <p class="dim" style="margin-top:8px">${esc([c.industry,c.size,c.hq].filter(Boolean).join(' · '))}</p>${R.stack?.length?`<p style="margin-top:8px"><b>Technology they mention:</b> ${esc(R.stack.join(', '))}</p>`:''}${R.suppliers?.length?`<p><b>Suppliers they’ve named:</b> ${esc(R.suppliers.join(', '))}</p>`:''}${R.others?.length?`<p><b>Others there:</b> ${R.others.map(o=>`${o.url?link(o.url,o.name):esc(o.name)}, ${esc(o.title)}`).join('; ')}</p>`:''}</div>
   <div><h3>What might really be going on</h3><ul>${d.hypotheses.map(h=>`<li><b>${esc(h.text)}</b> ${esc(h.why)}</li>`).join('')}</ul><p class="dim">These are guesses to test, never to state.</p>
    ${d.dontAsk.length?`<h3 style="margin-top:16px">Don’t ask, it’s public</h3><ul>${d.dontAsk.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:''}</div></div>
@@ -153,14 +173,14 @@ function sheet(){
   ${R.unsure.length?`<details><summary>What I couldn’t confirm</summary><ul>${R.unsure.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></details>`:''}</div>`;
 }
 const pitchBox=()=>`<div class="block"><h3>What we do, in plain words</h3><p>Follows their role and industry. Edit it until you’d say it out loud.${S.brief?.draft.swapped?' The drafted version made a claim we can’t back up, so this is the standard one.':''}</p><textarea id="pitch" data-pitch rows="5">${esc(pitch())}</textarea>${S.pitch?'<button id="unpitch" style="margin-top:8px">Go back to the suggested version</button>':''}</div>`;
-const plain=()=>{const b=S.brief,d=b.draft,R=b.research;return[`${[b.li?.person?.name||R.person.name||b.name,b.li?.person?.now[0]?.title||R.person.title,b.li?.company?.name||R.company.name].filter(Boolean).join(', ')}`,d.summary,...(d.background?[d.background]:[]),...(d.mentions?.length?['','WORTH MENTIONING',...d.mentions.map(m=>`- ${m.say}`)]:[]),...(d.plan?.goal?['','PLAN',d.plan.goal,...d.plan.gaps.map(g=>`- Find out: ${CRIT[g.c-1]}. “${CRITQ[g.c]}”`),`- Next step: ${need().s}`,...d.plan.objections.map(x=>`- They may say “${OBJ[x.o-1][0]}” Answer: “${OBJ[x.o-1][5].startsWith('intro')?pitch():OBJ[x.o-1][3]}”`)]:[]),'','PUBLIC FACTS',...R.facts.map(f=>`- ${f.text}${f.url?` (${f.url})`:''}`),'','GUESSES TO TEST',...d.hypotheses.map(h=>`- ${h.text} ${h.why}`),'','QUESTIONS',...d.questions.map(q=>`- [${STEPNAME[q.step]}] ${q.q}`),'','WHAT WE DO',pitch()].join('\n')};
+const plain=()=>{const b=S.brief,d=b.draft,R=b.research;return[`${[b.li?.person?.name||R.person.name||b.name,b.li?.person?.now[0]?.title||R.person.title,b.li?.company?.name||R.company.name].filter(Boolean).join(', ')}`,d.summary,...(d.background?[d.background]:[]),...(d.mentions?.length?['','WORTH MENTIONING',...d.mentions.map(m=>`- ${m.say}`)]:[]),...(d.news?.length?['','NEWS',...d.news.map(x=>`- ${x.title}${x.date?` (${x.date})`:''}: ${x.careful?'know about it, don’t raise it':x.say||x.why} ${x.url}`)]:[]),...(d.plan?.goal?['','PLAN',d.plan.goal,...d.plan.gaps.map(g=>`- Find out: ${CRIT[g.c-1]}. “${CRITQ[g.c]}”`),`- Next step: ${need().s}`,...d.plan.objections.map(x=>`- They may say “${OBJ[x.o-1][0]}” Answer: “${OBJ[x.o-1][5].startsWith('intro')?pitch():OBJ[x.o-1][3]}”`)]:[]),'','PUBLIC FACTS',...R.facts.map(f=>`- ${f.text}${f.url?` (${f.url})`:''}`),'','GUESSES TO TEST',...d.hypotheses.map(h=>`- ${h.text} ${h.why}`),'','QUESTIONS',...d.questions.map(q=>`- [${STEPNAME[q.step]}] ${q.q}`),'','WHAT WE DO',pitch()].join('\n')};
 function prep(){
   const c=S.ctx,s=S.src,t=(k,l,h)=>`<div><label class="f" for="c-${k}">${l}<small>${h}</small></label><input id="c-${k}" data-ctx="${k}" value="${esc(c[k])}"></div>`;
   const sel=(k,l,h,o)=>`<div><label class="f" for="c-${k}">${l}<small>${h}</small></label><select id="c-${k}" data-ctx="${k}">${opts(o,c[k])}</select></div>`;
   const map=(o,f)=>Object.fromEntries(Object.entries(o).map(([k,v])=>[k,f(v)]));
   const src=(k,l,h,p)=>`<div><label class="f" for="s-${k}">${l}<small>${h}</small></label><input id="s-${k}" data-src="${k}" value="${esc(s[k])}" placeholder="${p}" autocomplete="off"></div>`;
   
-  $('v-prep').innerHTML=`<h2>Who are you talking to?</h2><p class="lead">Type their name and the company website. The page finds them on LinkedIn, checks it’s the right person, reads their posts and the company’s news, then writes your plan, questions and answers.</p>
+  $('v-prep').innerHTML=`<h2>Who are you talking to?</h2><p class="lead">Type their name and the company website. The page finds them on LinkedIn, checks it’s the right person, reads their profile, posts, company page and recent news, then writes your plan and what to ask.</p>
   <div class="two" style="margin-bottom:14px">${src('name','Their name','First and last name, or their LinkedIn link','Jane Example')}${src('url','Company website','Or the company’s name or LinkedIn page','example.com')}</div>
   <details class="paste"${s.paste?' open':''}><summary>Add anything else you have: an email, a job ad, notes (optional)</summary><textarea id="s-paste" data-src="paste" rows="4" aria-label="Text about them">${esc(s.paste)}</textarea></details>
   <div class="end block"><button class="go" id="research">${S.brief?'Update the call sheet':'Prepare me for this call'}</button><button id="stop" hidden>Stop</button><p id="status" role="status"></p></div><ul id="prog" class="prog" hidden></ul>
@@ -221,7 +241,7 @@ const limit=(p,ms)=>{let t;return Promise.race([p,new Promise((_,j)=>t=setTimeou
 async function run(T){
   const {P,K,W,N,C:CN}=parts(T),key=keyOf(parts(T)),me=job={T,ctl:new AbortController(),at:Date.now(),steps:[]},sig=me.ctl.signal;
   const step=(t,on)=>{const s={t,state:'wait'};if(on)me.steps.push(s);return s};
-  const sP=step(P?'LinkedIn profile':'Finding them on LinkedIn',P||N),sQ=step('Their recent posts',P||N),sK=step('Company page',true),sL=step('Company posts',true),sW=step('News and hiring',true),sD=step('Writing your call sheet',true);
+  const sP=step(P?'LinkedIn profile':'Finding them on LinkedIn',P||N),sQ=step('Their recent posts',P||N),sK=step('Company page',true),sL=step('Company posts',true),sN=step('Recent news',true),sW=step('Website and hiring',true),sD=step('Writing your call sheet',true);
   const stopped=new Promise((_,j)=>sig.addEventListener('abort',()=>j({code:'cancelled'})));stopped.catch(()=>{});
   const go=async(s,f)=>{s.state='run';stat();try{const r=await Promise.race([f(),stopped]);s.state='ok';stat();return r}catch(e){if(sig.aborted)throw{code:'cancelled'};s.state='bad';s.why=WHYNOT[e?.code]||'couldn’t read it';stat();return null}};
   const need=()=>{if(!mcp)throw{code:'server_not_connected'}};
@@ -246,16 +266,18 @@ async function run(T){
     const cposts=li.company?.slug?go(sL,()=>limit(getCompanyPosts(mcp,li.company.slug,sig),75e3)):(sL.state='bad',sL.why='needs the company page',null);cposts?.catch(()=>{});
     const name=li.person?.name||N?.name||'',title=now[0]?.title||'',company=li.company?.name||now[0]?.company||CN?.name||'',site=W?.url||li.company?.website||'';
     if(!company&&!site)throw{code:'nothing_found'};
+    const nw=company?go(sN,()=>{need();return limit(getNews(mcp,company,name,sig),6e4)}):(sN.state='bad',sN.why='needs the company’s name',null);nw?.catch(()=>{});
     let R=cleanResearch({});
     const web=await(webP||search(site,company,name,title));
     if(web)R=cleanResearch(web);
-    li.posts=(await posts)||[];li.companyPosts=(await cposts)||[];
+    li.posts=(await posts)||[];li.companyPosts=(await cposts)||[];const news=(await nw)||[];
     const hasLi=!!(li.person||li.company);
-    if(!hasLi&&!web&&!T.src.paste.trim())throw{code:'nothing_found'};
+    if(!hasLi&&!web&&!news.length&&!T.src.paste.trim())throw{code:'nothing_found'};
     sD.state='run';stat();
-    const D=cleanDraft(await Promise.race([sample.json(draftPrompt({research:R,name:name||N?.name,hint:title,paste:T.src.paste.trim(),hypo:T.ctx.hypo.trim(),li:hasLi?li:null}),{signal:sig,cache:false}),stopped]));
+    const D=cleanDraft(await Promise.race([sample.json(draftPrompt({research:R,name:name||N?.name,hint:title,paste:T.src.paste.trim(),hypo:T.ctx.hypo.trim(),li:hasLi?li:null,news}),{signal:sig,cache:false}),stopped]));
     if(!D.questions.length)throw{code:'invalid_json'};
     D.mentions=D.mentions.map(m=>{const p=(m.id[0]==='P'?li.posts:li.companyPosts)[m.id.slice(1)-1];return p&&{say:m.say,url:p.url,date:p.date}}).filter(Boolean);
+    D.news=D.news.map(x=>{const a=news[x.id.slice(1)-1];return a&&{...x,title:a.title,url:a.url,source:a.source,date:a.date}}).filter(Boolean);
     sD.state='ok';
     const same=(a,b)=>{a=a.toLowerCase();b=b.toLowerCase();return a&&b&&(a.includes(b)||b.includes(a))};
     let warn='';
@@ -264,9 +286,9 @@ async function run(T){
     else if(li.person&&!K&&now.length>1)warn=`Their profile lists ${now.length} current jobs. I used ${company}. For another one, paste that company’s link too.`;
     else if(found?.twins)warn=`LinkedIn shows more than one ${name} linked to ${company}. I used the ${now[0]?.title||'first one'}.`;
     else if(W&&li.company?.website&&hostOf(li.company.website)!==hostOf(W.url)&&!P)warn=`The LinkedIn page I used, ${li.company.name}, gives its website as ${hostOf(li.company.website)}, and you typed ${hostOf(W.url)}. Check it’s the same company.`;
-    const x=T.ctx;T.brief={key,name,maybe:found?.person?[]:found?.maybe||[],src:{...T.src},at:Date.now(),research:R,draft:D,warn,li:hasLi?{person:li.person&&{name:li.person.name,headline:li.person.headline,url:li.person.url,articles:li.person.articles,now:li.person.now.map(({title,company,from,to})=>({title,company,from,to})),past:li.person.past.map(({title,company,from,to})=>({title,company,from,to}))},company:li.company&&{...li.company,about:''}}:null};T.pitch='';
+    const x=T.ctx;T.brief={key,name,maybe:found?.person?[]:found?.maybe||[],src:{...T.src},at:Date.now(),research:R,draft:D,warn,li:hasLi?{person:li.person&&{name:li.person.name,headline:li.person.headline,url:li.person.url,articles:li.person.articles,now:li.person.now.map(({title,company,from,to})=>({title,company,from,to})),past:li.person.past.map(({title,company,from,to})=>({title,company,from,to}))},company:li.company&&{...li.company,about:cut(li.company.about,420)}}:null};T.pitch='';
     Object.assign(x,{company:company||R.company.name||W?.id||x.company,contact:li.person?.first||name.split(/\s+/)[0]||x.contact,role:D.role||x.role,need:D.need!=='unsure'?D.need:x.need,region:D.region||x.region,industry:D.industry||x.industry,group:groupFor(li.company?.people||0,/bank/i.test(`${li.company?.name} ${li.company?.industry}`)?'bank':D.industry||x.industry,D.group)||x.group,bank:D.regulated||D.industry==='bank'||x.bank,init:D.init||x.init,trigger:D.trigger||x.trigger});
-    for(const k in T.asked)if(k.includes('-x'))delete T.asked[k];
+    for(const k in T.asked)if(/-[xh]\d/.test(k))delete T.asked[k];for(const k in T.heard)if(/-h\d/.test(k))delete T.heard[k];
     if(D.hypotheses.length)T.done.p1=true;if(R.facts.length>2)T.done.p2=true;
   }catch(e){stopCode=String(e?.code||'');if(sD.state==='run'){sD.state='bad';sD.why='stopped'}msg=e?.code==='nothing_found'?'I couldn’t read enough to work with. Check the name and website, or paste their LinkedIn link.':FAIL[e?.code]||'Something went wrong. Try again.'}
   clearInterval(clock);const kept=me.steps.filter(s=>s.state==='bad'&&s!==sD);
@@ -279,7 +301,7 @@ async function run(T){
 }
 const has=(l,k)=>n(k)?`${l}: ${n(k)}`:null;
 const email=()=>{const c=S.ctx;return[`Subject: Recap of our call${c.company?`: ${c.company}`:''}`,'',`Hi ${c.contact||'there'},`,'','Thank you for your time today. Here’s what I understood.','',
-  has('What you want to achieve','success'),has('Date that matters','date'),has('What’s in the way','problem'),has('What it affects','impact'),has('What stays with your team','owns'),has('What we need to check','unknown'),'',
+  has('What you want to achieve','success'),has('Date that matters','date'),has('What’s in the way',n('problem')?'problem':'cause'),has('What it affects','impact'),has('What stays with your team','owns'),has('What we need to check','unknown'),'',
   has('Next step','next')||'Next step: add who does what, and the date','','Please correct anything I’ve misunderstood.','','Best regards,'].filter(x=>x!==null).join('\n')};
 const pipe=()=>{const c=S.ctx,o=(l,k)=>`${l}: ${n(k)||'UNKNOWN'}`,t=CRIT.map((x,i)=>`${i+1}. ${x}: ${S.score[i]??'not scored'}`);
   return[`Account: ${c.company||'UNKNOWN'}`,`Contact: ${[c.contact,role()?.[0]].filter(Boolean).join(', ')||'UNKNOWN'}`,`ICP group: ${S.ctx.group?ICP[S.ctx.group].n:'UNKNOWN'}`,`Likely service: ${need().n}`,`Trigger: ${c.trigger||'UNKNOWN'}`,o('Attendees','attend'),o('Their goal for the call','goal'),o('Priority and sponsor','priority'),'',
@@ -290,7 +312,8 @@ const gates=()=>GATES.map(([t,f,h])=>{const x=f();return`<div class="fld gate"><
 function wrap(){
   const empty=[['success','outcome'],['date','date'],['problem','problem'],['impact','impact'],['owns','what stays with them'],['next','next step']].filter(x=>!n(x[0])).map(x=>x[1]);
   $('v-wrapup').innerHTML=`<h2>Finish it the same day</h2><p class="lead">Both texts are built from your call notes. Read them before you use them.</p>
-  <div class="two"><div><h3>Recap email to the client</h3>${empty.length?`<p>Not in your notes yet: ${empty.join(', ')}.</p>`:''}<pre id="mail">${esc(email())}</pre><button class="go" data-copy="mail">Copy email</button><p style="margin-top:14px">Budget, people and competitor notes are left out on purpose.</p></div>
+  <details class="block"${['problem','success','next'].some(k=>!n(k))?' open':''}><summary>Add what you remember, while it’s fresh</summary><div class="two" style="margin:8px 0 0">${['problem','cause','impact','success','date','owns','unknown','next'].map(k=>`<div>${inp(k,'w')}</div>`).join('')}</div></details>
+  <div class="two"><div><h3>Recap email to the client</h3>${empty.length?`<p>Not filled in yet: ${empty.join(', ')}.</p>`:''}<pre id="mail">${esc(email())}</pre><button class="go" data-copy="mail">Copy email</button><p style="margin-top:14px">Budget, people and competitor notes are left out on purpose.</p></div>
   <div><h3>Note for Pipedrive</h3><pre id="pipe">${esc(pipe())}</pre><button class="go" data-copy="pipe">Copy note</button></div></div>
   <div class="two"><div><h3>Are they our kind of client?</h3><p>Tick what they confirmed on the call.${S.ctx.group?` ICP group: ${ICP[S.ctx.group].n}.`:''}</p>${ICPFIT.map(([k,t])=>`<label class="ck"><input type="checkbox" id="i-${k}" data-done="i-${k}"${S.done['i-'+k]?' checked':''}><span>${t}</span></label>`).join('')}</div><div><h3>Signs they aren’t</h3><ul>${ANTI.map(x=>`<li>${x}</li>`).join('')}</ul></div></div>
   <div class="two"><div><h3>Score what you can prove</h3><p>0 is unknown. 1 is one person said so. 2 is documented, or confirmed by a second person.</p>
@@ -301,7 +324,7 @@ function wrap(){
 function why(){
   $('v-why').innerHTML=`<h2>Why the script is built this way</h2><p class="lead">The method, lines and limits come from your discovery playbook. I checked its main numbers and added the newer research below.</p>
   <table class="stack block"><thead><tr><th style="width:36%">What the research found</th><th style="width:34%">What it changed here</th><th>Source and strength</th></tr></thead><tbody>${EVID.map(e=>`<tr><td>${e[0]}</td><td>${e[1]}</td><td><a href="${e[3]}">${e[2]}</a><br>${e[4]}</td></tr>`).join('')}</tbody></table>
-  <div class="two"><div><h3>What’s official and what isn’t</h3><ul><li>The five blocks of the 30-minute call are official. I split two of them, so Context, Blocked and Impact share minutes 3 to 12, and Money and Decision share 20 to 26.</li><li>The 15, 45 and 60-minute versions, and the scorecard gates, are proposals in the playbook.</li><li>Questions tagged “Added from research” aren’t in the playbook, along with one follow-up on AI tools.</li><li>“What we do, in plain words” is a draft built from the approved messaging. The official 60-second version is in the Handbook, which I couldn’t find.</li><li>The ICP groups come from your messaging guidelines, which call them a working hypothesis. The group is picked from LinkedIn headcount, so check it if the number looks wrong.</li><li>Tailored questions are written by Claude from LinkedIn and public web pages. Open the source links before you rely on a fact.</li></ul></div>
+  <div class="two"><div><h3>What’s official and what isn’t</h3><ul><li>The five blocks of the 30-minute call are official. I split two of them, so Context, Blocked and Impact share minutes 3 to 12, and Money and Decision share 20 to 26.</li><li>The 15, 45 and 60-minute versions, and the scorecard gates, are proposals in the playbook.</li><li>The follow-ups under “What did they say?” build on the playbook’s questions, and some are my own wording. The ones specific to a person are written by Claude.</li><li>Questions tagged “Added from research” aren’t in the playbook, along with one follow-up on AI tools.</li><li>“What we do, in plain words” is a draft built from the approved messaging. The official 60-second version is in the Handbook, which I couldn’t find.</li><li>The ICP groups come from your messaging guidelines, which call them a working hypothesis. The group is picked from LinkedIn headcount, so check it if the number looks wrong.</li><li>Tailored questions are written by Claude from LinkedIn and public web pages. Open the source links before you rely on a fact.</li></ul></div>
   <div><h3>Settle these with your lead</h3><ul><li>Client names: the playbook allows some for private sales use, but the messaging rules in the repository need a contract check and approval each time, and the sales rules there say never. No client is named here.</li><li>Rate card: Finance still has to confirm that it’s the client’s price, and not our cost.</li><li>Talk time: the playbook says the client should do most of the talking. Gong’s won deals averaged 57% seller talk, so aim for short turns instead of a ratio.</li></ul></div></div>`;
 }
 function objs(){
@@ -330,7 +353,9 @@ function swap(next,msg){const old=S;S=next;save();strip();show();toast(msg,()=>{
 document.addEventListener('click',async e=>{
   const b=e.target.closest('button');if(!b)return;const d=b.dataset;
   if(d.step)goTo(+d.step);
-  else if(d.gap)goTo(steps().findIndex(s=>s.id===d.to),d.gap);
+  else if(d.gap)goTo(steps().findIndex(s=>s.id===d.to));
+  else if(d.heard)hear(d.heard);
+  else if(d.asked){S.asked[d.asked]=true;const c=$('q-'+d.asked);if(c)c.checked=true;save();askBox();side();$('ask').querySelector('.go')?.focus({preventScroll:true})}
   else if(d.sc){const i=+d.sc,v=+d.v;if(S.score[i]===v)delete S.score[i];else S.score[i]=v;save();
     b.parentElement.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',S.score[i]===+x.dataset.v));$('gates').innerHTML=gates();$('pipe').textContent=pipe()}
   else if(d.copy){try{await navigator.clipboard.writeText(d.copy==='plain'?plain():$(d.copy).textContent);toast('Copied')}catch{if(d.copy==='plain')return toast('Your browser blocked copying');getSelection().selectAllChildren($(d.copy));toast('Selected. Press Ctrl or Cmd and C to copy.')}}
@@ -361,8 +386,8 @@ document.addEventListener('input',e=>{
   if(e.target.id==='find')return objs();
   if(e.target.id==='listq'){listQ=e.target.value;return callList()}
   if(e.target.id==='crmq'){crmQ=e.target.value;return}
-  if(d.note){S.notes[d.note]=e.target.value;save();side()}
-  else if(d.q){S.asked[d.q]=e.target.checked;save();side()}
+  if(d.note){S.notes[d.note]=e.target.value;save();if(view==='wrapup'){$('mail').textContent=email();$('pipe').textContent=pipe()}else side()}
+  else if(d.q){S.asked[d.q]=e.target.checked;save();askBox();side()}
   else if(d.done){S.done[d.done]=e.target.checked;save();if($('pipe'))$('pipe').textContent=pipe()}
   else if(d.ctx){S.ctx[d.ctx]=e.target.type==='checkbox'?e.target.checked:e.target.value;save();if(e.target.tagName==='SELECT'){$('card').innerHTML=roleCard();if($('icpbox'))$('icpbox').innerHTML=icpBox();if(!S.pitch&&!S.brief)$('pitch').value=pitch()}}
   else if(d.src){S.src[d.src]=e.target.value;save()}
