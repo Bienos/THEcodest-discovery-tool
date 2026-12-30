@@ -46,7 +46,8 @@ The files in `page/` are the same in both.
 
 | Setting | What it is |
 | --- | --- |
-| `ACCESS_CODES` | Who can log in, as `name:code, name:code`. Each code needs 16 or more characters. Remove a person here to log them out everywhere |
+| `CODE_NAME` | One per person who can log in, such as `CODE_PAT`. 16 or more characters, and Render can generate it. Delete it to log that person out everywhere |
+| `ACCESS_CODES` | The same in one setting, as `name:code, name:code` |
 | `ANTHROPIC_API_KEY` | From the Claude Console. Pays for research and writing. Without it the script and notes work, but nothing is researched |
 | `MONID_API_KEY` | Optional. From app.monid.ai. Reads LinkedIn, about $0.006 a person |
 | `PIPEDRIVE_API_TOKEN` | Optional. Everyone who logs in can search what this token's owner can see, so use an account with limited access |
@@ -62,7 +63,7 @@ The files in `page/` are the same in both.
 3. Check the prices it shows, then approve.
 4. Open the address, log in, and prepare one call before sharing it.
 
-**Free option.** Create a Web Service on the free plan instead, with build command `npm ci --omit=dev`, start command `npm start` and health check `/healthz`, and leave out `DATABASE_URL`. It sleeps when unused, so the first visit takes about a minute, and calls stay in each person's browser. Avoid Render's free database: it is deleted after a trial period.
+**Free option.** Choose `render.free.yaml` as the Blueprint file instead. Render makes up the first login code (`CODE_PAT`), and you add the keys on the service's Environment page. It sleeps when unused, so the first visit takes about a minute, and calls stay in each person's browser. Avoid Render's free database: it is deleted after a trial period.
 
 Later versions don't go live by themselves. Press **Manual Deploy** in Render when the tests have passed. To go back, use **Rollback** on the previous deploy.
 

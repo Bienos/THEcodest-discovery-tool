@@ -1,0 +1,21 @@
+# The free set-up: no database, so calls stay in each person's browser.
+# Add ANTHROPIC_API_KEY, MONID_API_KEY and PIPEDRIVE_API_TOKEN on the service's Environment page.
+services:
+  - type: web
+    name: discovery-call-sheet
+    runtime: node
+    region: frankfurt
+    plan: free
+    buildCommand: npm ci --omit=dev
+    startCommand: npm start
+    healthCheckPath: /healthz
+    autoDeployTrigger: 'off' # A person decides when a new version goes live
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NODE_VERSION
+        value: '22'
+      - key: SESSION_SECRET
+        generateValue: true
+      - key: CODE_PAT # The first login code. Add CODE_NAME for each colleague
+        generateValue: true

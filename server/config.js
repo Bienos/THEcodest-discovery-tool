@@ -7,7 +7,9 @@ module.exports = (env = process.env) => {
     else if (code.length < 16) problems.push(`ACCESS_CODES: the code for ${name} needs at least 16 characters.`);
     else people.set(name, code);
   }
-  if (!people.size && !problems.length) problems.push('ACCESS_CODES is empty, so nobody could log in.');
+  // Or one setting per person, such as CODE_PAT, so Render can make up the code itself.
+  for (const [key, value] of Object.entries(env)) { const m = /^CODE_([A-Z0-9_]{2,30})$/.exec(key), code = (value || '').trim(); if (!m) continue; if (code.length < 16) problems.push(`${key} needs at least 16 characters.`); else people.set(m[1].toLowerCase(), code); }
+  if (!people.size && !problems.length) problems.push('There are no access codes, so nobody could log in. Add CODE_YOURNAME or ACCESS_CODES.');
   if ((env.SESSION_SECRET || '').length < 32) problems.push('SESSION_SECRET needs at least 32 characters.');
   const limit = env.DAILY_AI_CALLS === undefined ? 100 : Number(env.DAILY_AI_CALLS);
   if (!Number.isInteger(limit) || limit < 0) problems.push('DAILY_AI_CALLS must be a whole number. Use 0 for no limit.');
