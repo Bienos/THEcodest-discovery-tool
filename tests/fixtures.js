@@ -1,0 +1,18 @@
+// Everything here is fictional. Never add real prospects, posts or CRM records to this file.
+const now = Date.now(), day = 864e5, year = new Date().getFullYear();
+const ok = output => ({runId: 'r', status: 'COMPLETED', outcome: 'SUCCEEDED', output});
+const job = (position, companyName, id, startDate, endDate) => ({position, companyName, companyLinkedinUrl: `https://www.linkedin.com/company/${id}/`, startDate, endDate, description: 'Fictional role.'});
+const role = job('Head of Software Development', 'Example Bank', 1, 'Dec 2024', 'Present');
+const post = (handle, text, age) => ({author: {handle}, text, createdUtc: Math.floor((now - age * day) / 1000), url: `https://www.linkedin.com/posts/${handle}_${age}`});
+exports.lookups = {
+  '/linkedin.profile': ok({found: true, data: {firstName: 'Jane', lastName: 'Example', headline: 'Head of Software Development @ Example Bank', about: 'Fictional.', location: 'Warsaw', currentPosition: [role], experience: [role, job('Delivery Manager', 'Sample Ltd', 2, '2020', '2024')], skills: [{name: 'Java'}], publications: [{title: 'Building teams', publishedText: `Example Mag · Jun ${year}`, url: 'https://example.com/a'}, {title: 'Old paper', publishedText: 'Journal · 2009', url: 'https://example.com/b'}]}}),
+  '/linkedin.profile_posts_thin': ok({data: {items: [post('someone-else', 'NOT THEIR WORDS', 5), post('jane-example', 'My article on team models', 200), post('jane-example', 'Very old post', 2000)]}}),
+  '/linkedin.company': ok({found: true, data: {name: 'Example Bank', tagline: 'A fictional bank.', description: 'Fictional.', industry: 'Banking', employeeCount: 12000, locations: [{city: 'Helsinki', country: 'FI', headquarter: true}], universalName: 'example-bank', website: 'https://example.com', linkedinUrl: 'https://www.linkedin.com/company/example-bank'}}),
+  '/linkedin/company-posts': ok({posts: [{text: 'We launched a thing', published_at: new Date(now - 9 * day).toISOString(), url: 'https://www.linkedin.com/posts/example-bank_1', reposted: false}]})
+};
+exports.research = {company: {name: 'Example Bank', does: 'A fictional bank.'}, person: {found: true, name: 'Jane Example', title: 'Head of Software Development'}, facts: [{text: 'Launched a small business app.', kind: 'product', date: 'May', url: 'https://example.com/news'}, {text: 'Bad link', url: 'javascript:alert(1)'}], unsure: ['Team size']};
+const q = (step, text, tests) => ({step, q: text, why: 'Fictional reason', tests});
+exports.draft = {role: 'hoe', need: 'unsure', region: 'nordic', industry: 'bank', regulated: true, trigger: 'your app launch', init: 'the app rollout', opener: 'I read your article.', summary: 'Fictional summary.', fit: {level: 'good', why: 'Large bank.'}, hypotheses: [{text: 'Maybe capacity is short.', why: 'Launch.'}],
+  questions: [q('context', 'What does the rollout ask of your teams?', 'trigger'), q('context', 'Which team shape works today?', 'fit'), q('blocked', 'Where are people stretched thinnest?', 'job'), q('blocked', '<img src=x onerror=window.__x=1> What would you prove small?', 'job'), q('fit', 'What stayed in-house?', 'fear')],
+  group: 'bank', icp: {matters: {known: true, note: 'Serves customers.'}}, insight: 'Where do checks slow things?', background: 'Moved from delivery to software.', mentions: [{id: 'P1', say: 'I saw your article.'}, {id: 'P9', say: 'No such post'}], pitch: 'We’re a software engineering company. Does any of that sound close?', ways: ['a', 'b', 'c'], dontAsk: ['Whether they have an app']};
+exports.people = [{id: 1, name: 'Jane Example', li: 'https://www.linkedin.com/in/jane-example'}, {id: 2, name: 'Sam Sample', li: 'https://www.linkedin.com/in/sam-sample/'}, {id: 3, name: 'No Link', li: null}];

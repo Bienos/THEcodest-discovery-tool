@@ -1,0 +1,369 @@
+{
+const $=i=>document.getElementById(i), KEY='codest-call-sheet-1', LIB='codest-call-sheet-calls-1';
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fresh=()=>({id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),src:{url:'',name:'',hint:'',paste:''},brief:null,crm:null,err:'',t:0,up:0,pitch:'',ctx:{company:'',contact:'',role:'',need:'unsure',region:'',industry:'',group:'',bank:false,init:'',trigger:'',hypo:''},len:30,step:0,asked:{},notes:{},score:{},done:{},timer:{at:0,acc:0},demo:false});
+const VIEWS=['prep','call','wrapup','why'];
+let S=fresh(), undo=null, view='call', hideT=0, sample=null, mcp=null, canSearch=false, job=null, col=null, synced='', CALLS=[];
+// Calls live in CALLS. Each is kept in this browser at once, and in the viewer's own private part of the page's database when that's available.
+const lib=()=>CALLS;
+const keep=c=>!c.demo&&c.id!=='example'&&!!label(c);
+const wait=new Map(),busy=new Set(),gone=new Set();let localT=0;
+const saveLocal=()=>{clearTimeout(localT);localT=0;let l=[...CALLS].sort((a,b)=>b.t-a.t).slice(0,60);while(l.length)try{localStorage.setItem(LIB,JSON.stringify(l));return}catch{l=l.slice(0,l.length>>1)}try{localStorage.removeItem(LIB)}catch{}};
+const syncNote=()=>{const t=wait.size||busy.size?'Saving…':{ok:'Saved',full:'Storage is full. Remove some old calls.',local:'Saved in this browser only'}[synced]||'Saved in this browser';document.querySelectorAll('.sync').forEach(e=>{if(e.textContent!==t)e.textContent=t})};
+async function push(c){
+  clearTimeout(wait.get(c.id));wait.delete(c.id);if(!col||gone.has(c.id))return syncNote();
+  if(busy.has(c.id)){wait.set(c.id,setTimeout(()=>push(c),600));return}
+  busy.add(c.id);const t=c.t;let again=0;
+  try{await col.doc(c.id).set({label:label(c),t,s:JSON.stringify({...c,up:t})});c.up=t;synced='ok';if(!localT)localT=setTimeout(saveLocal,1000)}
+  catch(e){if(e?.code==='quota_exceeded')synced='full';else if(['unavailable','resource_exhausted'].includes(e?.code)&&!c.tries){c.tries=1;again=3000+Math.random()*3000}else{synced='local';if(['revoked','not_granted','capability_disabled','capability_removed'].includes(e?.code))col=null}}
+  busy.delete(c.id);if(!again)delete c.tries;
+  if(again||(c.t>t&&synced==='ok'&&!wait.has(c.id)))wait.set(c.id,setTimeout(()=>push(c),again||900));
+  syncNote()}
+const save=(c=S)=>{c.t=Date.now();
+  if(c===S){window.claude?.hot?.snapshot?.(()=>S);try{localStorage.setItem(KEY,JSON.stringify(S))}catch{}}
+  if(!keep(c))return;if(!CALLS.includes(c))CALLS.push(c);gone.delete(c.id);
+  if(!localT)localT=setTimeout(saveLocal,1000);
+  clearTimeout(wait.get(c.id));wait.set(c.id,setTimeout(()=>push(c),1200));syncNote()};
+const flush=()=>{if(localT)saveLocal();for(const id of[...wait.keys()]){const c=CALLS.find(x=>x.id===id);if(c)push(c)}};
+const dropCall=c=>{const i=CALLS.indexOf(c);if(i<0)return;CALLS.splice(i,1);clearTimeout(wait.get(c.id));wait.delete(c.id);gone.add(c.id);saveLocal();col?.doc(c.id).delete().catch(()=>{});syncNote()};
+const typing=()=>/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName||'');
+function merge(snap){
+  const seenIds=new Set();let redraw=false,list=false;
+  for(const d of snap.docs){const x=d.data();seenIds.add(d.id);if(gone.has(d.id)||!x?.s)continue;
+    const c=CALLS.find(z=>z.id===d.id);
+    if(c&&(x.t<=c.t||wait.has(c.id)||busy.has(c.id)||job?.T===c))continue;
+    let v;try{v=load(JSON.parse(x.s))}catch{continue}v.id=d.id;v.t=v.up=x.t;
+    if(!c)CALLS.push(v);else{if(c===S&&typing())continue;for(const k in c)delete c[k];Object.assign(c,v);if(c===S)redraw=true}
+    list=true}
+  if(!snap.metadata?.fromCache){synced='ok';
+    for(const c of[...CALLS])if(!seenIds.has(c.id)){if(c.up&&c.up>=c.t&&c!==S){CALLS.splice(CALLS.indexOf(c),1);list=true}else if(!wait.has(c.id)&&!busy.has(c.id)&&(!c.up||c.t>c.up))push(c)}}
+  if(list)saveLocal();if(redraw){strip();show()}else callList();syncNote()}
+const label=s=>{const a=[s.brief?.name||s.ctx.contact,s.ctx.company].filter(Boolean);return(a.length?a:[s.src.name,s.src.url].filter(Boolean)).join(', ')};
+const pitch=()=>S.pitch||S.brief?.draft.pitch||basePitch(S.ctx);
+const first=()=>S.ctx.contact.trim().split(' ')[0];
+const load=d=>{const f=fresh();if(!d||typeof d!=='object')return f;return{...f,...d,src:{...f.src,...d.src},ctx:{...f.ctx,...d.ctx},timer:{...f.timer,...d.timer}}};
+const steps=()=>STEPS.filter(s=>TIMES[S.len][s.id]);
+const cur=()=>steps()[Math.min(S.step,steps().length-1)];
+const start=s=>{const l=steps(),i=l.indexOf(s);return i?TIMES[S.len][l[i-1].id]:0};
+const C=()=>({...S.ctx,len:S.len,init:S.ctx.init.trim()||'this project',trigger:S.ctx.trigger.trim(),contact:S.ctx.contact.trim()});
+const need=()=>NEEDS[S.ctx.need]||NEEDS.unsure, role=()=>ROLES[S.ctx.role];
+const n=k=>(S.notes[k]||'').trim();
+const secs=()=>Math.floor((S.timer.acc+(S.timer.at?Date.now()-S.timer.at:0))/1000);
+const mm=t=>`${Math.floor(t/60)}:${String(t%60).padStart(2,'0')}`;
+const opts=(o,v)=>Object.entries(o).map(([k,t])=>`<option value="${k}"${k===v?' selected':''}>${esc(t)}</option>`).join('');
+
+// Timer and step strip
+function strip(){
+  const c=cur();$('steps').style.setProperty('--n',steps().length);
+  $('steps').innerHTML=steps().map((s,i)=>`<button data-step="${i}"${s===c?' aria-current="step"':''}>${s.tab}<small>${start(s)} to ${TIMES[S.len][s.id]}</small><i></i></button>`).join('');
+  $('len').value=S.len;tick();
+  const b=$('steps').querySelector('[aria-current]');if(b)$('steps').scrollLeft=b.offsetLeft-$('steps').offsetLeft-20;
+}
+function tick(){
+  const t=secs();$('clock').textContent=mm(t);
+  $('run').textContent=S.timer.at?'Pause':t?'Resume':'Start';
+  steps().forEach((s,i)=>{const a=start(s)*60,b=TIMES[S.len][s.id]*60,e=$('steps').children[i]?.querySelector('i');if(e)e.style.width=Math.max(0,Math.min(100,(t-a)/(b-a)*100))+'%'});
+  const p=$('pace');if(p){const end=TIMES[S.len][cur().id]*60;const from=start(cur())*60;p.textContent=!t?`Finish this step by ${mm(end)}`:t<from?`Ahead of time. This step is planned from ${mm(from)}`:t>end?`${mm(t-end)} over. Move on`:`${mm(end-t)} left for this step`;p.className=t>end?'late':''}
+}
+const asked=()=>Object.values(S.asked).filter(Boolean).length;
+const missing=()=>steps().flatMap(s=>s.notes.filter(k=>!n(k)&&!['attend','goal','next'].includes(k)).map(k=>({k,id:s.id})));
+
+function questions(s){
+  const c=C(),r=[...s.ask.map(q=>typeof q==='function'?{t:q(c)}:typeof q==='string'?{t:q}:{t:q.t,tag:'Added from research'})];
+  const all=r.map((q,i)=>({...q,k:`${s.id}-${i}`}));
+  const mine=(S.brief?.draft.questions||[]).map((q,i)=>({...q,i})).filter(q=>q.step===s.id);
+  if(mine.length)all.unshift(...mine.map(q=>({t:q.q,k:`${s.id}-x${q.i}`,tag:`${first()?`For ${first()}`:'Tailored'}: ${q.why}${q.tests?` Finds out ${TESTS[q.tests]}.`:''}`})));
+  else if(s.slot==='role'&&role())role()[4].forEach((t,i)=>all.push({t,k:`${s.id}-${S.ctx.role}${i}`,tag:`For a ${role()[0]}`}));
+  const gq=!mine.length&&ICP[S.ctx.group]?.q?.[s.id];if(gq)all.push({t:gq[0],k:`${s.id}-g${S.ctx.group}`,tag:`ICP: ${gq[1]}`});
+  if(s.slot==='need'&&!mine.length)all.unshift({t:need().q,k:`${s.id}-${S.ctx.need}`,tag:S.ctx.need==='unsure'?'When the need is unclear':`For ${need().n}`});
+  if(s.bank&&S.ctx.bank)s.bank.forEach((t,i)=>all.push({t,k:`${s.id}-b${i}`,tag:'For a bank or regulated firm'}));
+  return all;
+}
+const inp=k=>`<label class="f" for="n-${k}">${NOTES[k][0]}<small>${NOTES[k][1]}</small></label><textarea id="n-${k}" data-note="${k}">${esc(S.notes[k])}</textarea>`;
+const m=(k,alt)=>n(k)?`<mark>${esc(n(k).replace(/^[“"]+|[.”"]+$/g,''))}</mark>`:`<mark class="gap">${alt}</mark>`;
+const recap=()=>`Let me play back what I’ve heard. Your priority is ${m('success','the outcome')}. The date that matters is ${m('date','the date')}. The main constraint appears to be ${m('problem','the problem')}, and the cost is ${m('impact','what it costs')}. Your team will keep ${m('owns','what stays with them')}. Before recommending a model, we should validate ${m('unknown','what we don’t know yet')}. Is that accurate?`;
+const EXTRA={
+  intro:()=>`${S.brief?.draft.opener?`<div class="sig"><p><b>To break the ice:</b> “${esc(S.brief.draft.opener)}”</p></div>`:''}<details><summary>If they ask what we do</summary><p class="big">“${esc(pitch())}”</p></details>`,
+  insight:()=>`<div class="sig"><p class="lab">Then play it back and ask</p><div class="say" style="margin:0">“${n('problem')?`So ${m('problem','')}. Have I got that right?`:'Let me check I’ve understood. Have I got that right?'} ${esc(S.brief?.draft.insight||need().i)}”</div></div>`,
+  expert:()=>`<details><summary>Must know before a proposal: ${esc(need().n)}</summary><ul>${need().m.map(x=>`<li>${x}</li>`).join('')}</ul><p style="margin-top:10px"><b>Avoid:</b> ${need().x}</p></details>
+   <details><summary>When to hand over instead of answering</summary><p>They ask how we’d architect it, want a fixed price or an estimate, need a security or compliance answer, or use a term you can’t explain back.</p><p>Say: “I want our CTO, Jakub, to answer that properly. Can I set that up?”</p></details>`,
+  rates:()=>`<details><summary>If they push for a price: 2027 list rates, EUR per hour</summary><p>Say: “For one senior backend engineer on our 2027 card the list rate is 69 euros an hour. The exact figure depends on the term, onsite needs and the profile we agree.” Then stop talking.</p>
+   <table class="num"><thead><tr><th>Role</th><th>Junior</th><th>Mid</th><th>Senior</th><th>Expert</th></tr></thead><tbody>${RATES.map(r=>`<tr>${r.map(x=>`<td>${x}</td>`).join('')}</tr>`).join('')}</tbody></table>
+   <p style="margin-top:10px">Some backend technologies are lower, so check the full card. Anything off the card goes to Finance first.</p></details>`,
+  close:()=>`<div class="sig"><p class="lab">Then recommend one next step</p><div class="say" style="margin:0">“Here’s what I’d suggest: ${esc(need().s)}. Does that sound right, and can we find a time now?”</div></div>`};
+
+function call(){
+  const s=cur(),c=C(),l=steps(),i=l.indexOf(s),nx=l[i+1],last=s.id==='close';
+  const say=last?recap():esc(s.say(c)), br=S.len===15&&s.bridge15?s.bridge15:s.bridge?.(c);
+  $('v-call').innerHTML=`<div class="call"><div><p class="lab">Say</p>
+  <div class="say" id="say">“${say}”${s.pause?'<em>Then stop. Count to four.</em>':''}${last?'<em>Underlined parts are your notes. Say them in your own words.</em>':''}</div>
+  <p class="lab">Ask, one at a time</p>${questions(s).map(q=>`<label class="q"><input type="checkbox" id="q-${q.k}" data-q="${q.k}"${S.asked[q.k]?' checked':''}><span>${esc(q.t)}${q.tag?`<small>${esc(q.tag)}</small>`:''}</span></label>`).join('')}
+  ${['insight','close'].includes(s.extra)?EXTRA[s.extra]():''}
+  <div class="sig"><p><b>Good sign:</b> ${s.good}</p><p><b>Warning sign:</b> ${s.bad} ${s.fix}</p></div>
+  <details><summary>Go deeper</summary><ul class="dig">${s.dig.map(d=>`<li>${esc(d.t||d)}</li>`).join('')}</ul></details>
+  ${s.extra&&!['insight','close'].includes(s.extra)?EXTRA[s.extra]():''}</div>
+  <div class="right"><div class="notes">${s.notes.map(k=>`<div>${inp(k)}</div>`).join('')}</div><div id="side"></div></div></div>`;
+  $('bridge').innerHTML=`<small id="pace"></small>${nx?`“${esc(br)}”`:'Book the next step before you hang up.'}`;
+  $('next').innerHTML=nx?`Next<span class="wide">: ${nx.tab}</span>`:'Finish';$('back').disabled=!i;
+  side();tick();
+}
+function side(){
+  const g=missing(),last=cur().id==='close',a=asked(),here=cur().notes,l=steps().map(s=>s.id),now=l.indexOf(cur().id);
+  const list=last?g:g.filter(x=>l.indexOf(x.id)<now&&!here.includes(x.k)).slice(0,3);
+  const e=$('side');if(!e)return;
+  e.innerHTML=`${S.demo?'<p class="lab">Practice example: company, people and notes are fictional</p>':''}<div class="known">${FIELDS.map(([t,k])=>{const h=k.filter(n).length;return`<div role="img" aria-label="${t}: ${h} of ${k.length} noted"><span>${t}</span><div class="bar">${k.map((_,i)=>`<i class="${i<h?'on':''}"></i>`).join('')}</div></div>`}).join('')}</div>
+  ${list.length?`<p class="lab">${last?'Still missing before you hang up':'Skipped earlier'}</p><div class="gaps">${list.map(x=>`<button data-gap="${x.k}" data-to="${x.id}">${NOTES[x.k][2]}</button>`).join('')}</div>`:last?'<p>You have a note for every field.</p>':''}
+  <p style="margin-top:10px;font-size:14px">${a>16?`${a} questions asked. Listen more, ask less.`:`${a} questions asked. Aim for 12 to 16.`} <span class="sync"></span></p>`;syncNote();
+}
+function roleCard(){const r=role(),x=need(),g=REGIONS[S.ctx.region];
+  return `<div class="two">${r?`<div><h3>Talking to a ${r[0]}</h3><p><b>Measured on:</b> ${r[1]}</p><p><b>Worried about:</b> ${r[2]}</p><p><b>Style:</b> ${r[3]}</p><p>Confirm their part in the decision. A title doesn’t prove they hold the budget.</p></div>`:'<div><h3>Who you’re talking to</h3><p>Pick a role and you’ll see what they’re measured on, what worries them, and the questions that work. Those questions also go into the script.</p></div>'}
+  <div><h3>${x.n}: what you must know</h3><ul>${x.m.map(y=>`<li>${y}</li>`).join('')}</ul><p style="margin-top:8px"><b>Avoid:</b> ${x.x}</p>${g&&g[1]?`<p><b>${g[0]}:</b> ${g[1]}</p>`:''}</div></div>`}
+const ck=(p,a)=>a.map((t,i)=>`<label class="ck"><input type="checkbox" id="${p}${i}" data-done="${p}${i}"${S.done[p+i]?' checked':''}><span>${t}</span></label>`).join('');
+const TESTS={trigger:'why now',job:'what they need done',fear:'what worries them about suppliers',fit:'if they’re our kind of client'};
+const STEPNAME=Object.fromEntries(STEPS.map(s=>[s.id,s.tab]));
+const link=(u,t)=>u?`<a href="${esc(u)}" target="_blank" rel="noopener">${esc(t)}</a>`:'';
+const host=u=>{try{return new URL(u).hostname.replace(/^www\./,'')}catch{return''}};
+const icpBox=()=>{const g=ICP[S.ctx.group],k=S.brief?.draft.icp||{};if(!S.ctx.group)return'';return `<div class="block"><h3>Our ICP: ${g.n}</h3><div class="two" style="margin-bottom:8px"><div><p><b>Usual situation:</b> ${g.sit}</p><p><b>Listen for:</b> ${g.trig}.</p></div><div><p><b>Biggest fear:</b> ${g.fear}</p><p><b>Best way in:</b> ${g.way}</p></div></div>
+  <ul class="icp">${ICPFIT.map(([id,t,q])=>`<li><span><b>${t}</b><br>${k[id]?esc(k[id]):`Ask: “${q}”`}</span><span class="${k[id]?'':'ask'}">${k[id]?'Known':'Find out'}</span></li>`).join('')}</ul></div>`};
+function sheet(){
+  const b=S.brief;if(!b)return'';const R=b.research,d=b.draft,li=b.li||{},p=li.person?{found:true,name:li.person.name,title:li.person.now[0]?.title||li.person.headline,about:'',url:li.person.url}:R.person;
+  const c=li.company?{name:li.company.name,does:li.company.tagline||R.company.does,industry:li.company.industry,size:li.company.people?`about ${li.company.people.toLocaleString('en-GB')} people on LinkedIn`:R.company.size,hq:li.company.hq||R.company.hq}:R.company;
+  const fit={good:'Looks like a fit',check:'Check the fit',poor:'Probably not a fit'}[d.fit.level];
+  return `<div class="sheet"><div class="hd2"><div><h2>${esc([p.name||b.name,p.title].filter(Boolean).join(', ')||c.name)}</h2><p class="lead">${esc([c.name,c.does].filter(Boolean).join(': '))}</p></div>
+  <div class="end"><button class="go" id="tocall">Open the script</button><button data-copy="plain">Copy cheat sheet</button></div></div>
+  ${b.warn?`<p class="note"><b>${b.warn.startsWith('Their profile lists')?'Check the company.':'Check this is the right person.'}</b> ${esc(b.warn)}</p>`:''}${!p.found&&b.name?`<p class="note"><b>I couldn’t confirm ${esc(b.name)} at this company.</b> The questions rest on the company and any text you pasted. Check their title before the call.</p>`:''}
+  <p style="font-size:18px;color:var(--navy)">${esc(d.summary)}</p>
+  <p><b>${fit}.</b> ${esc(d.fit.why)}</p>
+  ${li.person?`<div class="two"><div><h3>Their career</h3>${d.background?`<p>${esc(d.background)}</p>`:''}<ul>${[...li.person.now,...li.person.past].slice(0,5).map(x=>`<li><b>${esc(x.title)}</b>, ${esc(x.company)} <span class="dim">${esc([x.from,x.to].filter(Boolean).join(' to '))}</span></li>`).join('')}</ul>${li.person.articles?.length?`<p style="margin-top:8px"><b>They wrote:</b> ${li.person.articles.map(a=>`${a.url?link(a.url,a.title):esc(a.title)} <span class="dim">${esc(a.where)}</span>`).join('; ')}</p>`:''}<p style="margin-top:8px">${link(li.person.url,'Open their LinkedIn')}</p></div>
+  <div><h3>Worth mentioning</h3>${d.mentions?.length?`<ul>${d.mentions.map(m=>`<li>“${esc(m.say)}” ${m.url?link(m.url,m.date||'post'):''}</li>`).join('')}</ul>`:'<p>No recent work posts to bring up.</p>'}</div></div>`:''}
+  <div class="two"><div><h3>${li.person?'News and hiring':'What’s public about them'}</h3>${p.about?`<p>${esc(p.about)} ${link(p.url,host(p.url))}</p>`:''}<ul>${R.facts.map(f=>`<li>${esc(f.text)}${f.date?` <span class="dim">${esc(f.date)}</span>`:''} ${f.url?link(f.url,host(f.url)):'<span class="dim">no source, check it</span>'}</li>`).join('')||'<li>Nothing extra found on the web.</li>'}</ul>
+   <p class="dim" style="margin-top:8px">${esc([c.industry,c.size,c.hq].filter(Boolean).join(' · '))}</p></div>
+  <div><h3>What might really be going on</h3><ul>${d.hypotheses.map(h=>`<li><b>${esc(h.text)}</b> ${esc(h.why)}</li>`).join('')}</ul><p class="dim">These are guesses to test, never to state.</p>
+   ${d.dontAsk.length?`<h3 style="margin-top:16px">Don’t ask, it’s public</h3><ul>${d.dontAsk.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:''}</div></div>
+  ${icpBox()}
+  <h3>Questions for ${esc(first()||'this call')}</h3><p>They’re already in the script, in the right step. Change the wording so it sounds like you.</p>
+  <div class="bqs">${d.questions.map((q,i)=>`<div><label for="bq-${i}">${STEPNAME[q.step]}</label><div><textarea id="bq-${i}" data-bq="${i}" rows="2">${esc(q.q)}</textarea><small>${esc(q.why)}${q.tests?` <b>Finds out ${TESTS[q.tests]}.</b>`:''}</small></div><button data-rm="${i}" aria-label="Remove this question">Remove</button></div>`).join('')}</div>
+  ${R.unsure.length?`<details><summary>What I couldn’t confirm</summary><ul>${R.unsure.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></details>`:''}</div>`;
+}
+const pitchBox=()=>`<div class="block"><h3>What we do, in plain words</h3><p>Follows their role and industry. Edit it until you’d say it out loud.${S.brief?.draft.swapped?' The drafted version made a claim we can’t back up, so this is the standard one.':''}</p><textarea id="pitch" data-pitch rows="5">${esc(pitch())}</textarea>${S.pitch?'<button id="unpitch" style="margin-top:8px">Go back to the suggested version</button>':''}</div>`;
+const plain=()=>{const b=S.brief,d=b.draft,R=b.research;return[`${[b.li?.person?.name||R.person.name||b.name,b.li?.person?.now[0]?.title||R.person.title,b.li?.company?.name||R.company.name].filter(Boolean).join(', ')}`,d.summary,...(d.background?[d.background]:[]),...(d.mentions?.length?['','WORTH MENTIONING',...d.mentions.map(m=>`- ${m.say}`)]:[]),'','PUBLIC FACTS',...R.facts.map(f=>`- ${f.text}${f.url?` (${f.url})`:''}`),'','GUESSES TO TEST',...d.hypotheses.map(h=>`- ${h.text} ${h.why}`),'','QUESTIONS',...d.questions.map(q=>`- [${STEPNAME[q.step]}] ${q.q}`),'','WHAT WE DO',pitch()].join('\n')};
+function prep(){
+  const c=S.ctx,s=S.src,t=(k,l,h)=>`<div><label class="f" for="c-${k}">${l}<small>${h}</small></label><input id="c-${k}" data-ctx="${k}" value="${esc(c[k])}"></div>`;
+  const sel=(k,l,h,o)=>`<div><label class="f" for="c-${k}">${l}<small>${h}</small></label><select id="c-${k}" data-ctx="${k}">${opts(o,c[k])}</select></div>`;
+  const map=(o,f)=>Object.fromEntries(Object.entries(o).map(([k,v])=>[k,f(v)]));
+  const src=(k,l,h,p)=>`<div><label class="f" for="s-${k}">${l}<small>${h}</small></label><input id="s-${k}" data-src="${k}" value="${esc(s[k])}" placeholder="${p}" autocomplete="off"></div>`;
+  
+  $('v-prep').innerHTML=`<h2>Who are you talking to?</h2><p class="lead">Pick someone from Pipedrive or paste their LinkedIn link. The page reads their profile, posts and company, checks the news, then fills in your call sheet.</p>
+  <div class="block" id="crm"><label class="f" for="crmq">Find in Pipedrive<small>A person or a company. Prepare several in a row, they queue up.</small></label><div class="find"><input id="crmq" type="search" value="${esc(crmQ)}" autocomplete="off"><button id="crmgo">Find</button></div><div id="crmres"></div></div>
+  <div class="two" style="margin-bottom:14px">${src('name','Their LinkedIn profile','No link? Type their name, and add the company','linkedin.com/in/their-name')}${src('url','Company LinkedIn or website','Optional if you pasted their profile','linkedin.com/company/their-company')}</div>
+  <details class="paste"${s.paste?' open':''}><summary>Add anything else you have: an email, a job ad, notes (optional)</summary><textarea id="s-paste" data-src="paste" rows="4" aria-label="Text about them">${esc(s.paste)}</textarea></details>
+  <div class="end block"><button class="go" id="research">${S.brief?'Update the call sheet':'Fill in my call sheet'}</button><button id="stop" hidden>Stop</button><p id="status" role="status"></p></div><ul id="prog" class="prog" hidden></ul>
+  <div id="callbox"></div>
+  ${sheet()}${S.brief?'':`<div id="icpbox">${icpBox()}</div>`}${pitchBox()}
+  <details class="block"${S.brief?'':' open'}><summary>Call details${S.brief?' (filled in from the research, change anything that’s wrong)':', if you’d rather fill them in by hand'}</summary>
+  <div class="three">${t('company','Company','Used in your notes and email')}${t('contact','Contact’s first name','Used in your opening line')}
+  ${sel('role','Their role','Sets the questions and the pitch',{'':'Not set',...map(ROLES,v=>v[0])})}${sel('industry','Industry','Sets the examples in the pitch',map(INDUSTRIES,v=>v[0]))}${sel('group','ICP group','Sets the ICP questions',map(ICP,v=>v.n))}${sel('need','What they seem to need','Your best guess for now',map(NEEDS,v=>v.n))}${sel('region','Where they are','Adds local cautions',map(REGIONS,v=>v[0]))}
+  ${t('init','The initiative','Finishes “what’s happening with…”')}${t('trigger','The trigger','Finishes “I read about…”')}${t('hypo','Your hypothesis','What you think the real problem is')}</div>
+  <label class="ck"><input type="checkbox" id="c-bank" data-ctx="bank"${c.bank?' checked':''}><span>They’re a bank or another regulated firm. Add the risk, data and supplier questions.</span></label></details>
+  <div id="card">${roleCard()}</div>
+  <div class="two"><div><h3>Before you dial in</h3>${ck('p',PREP)}</div><div><h3>Never on a call</h3><ul>${NEVER.map(x=>`<li>${x}</li>`).join('')}</ul><p style="margin-top:12px"><b>Aim of a ${S.len}-minute call:</b> ${AIM[S.len]}</p></div></div>
+  <div class="end">${S.brief?'':'<button class="go" id="tocall">Open the script</button>'}<button id="new">Start a new call</button><button id="demo">Load a practice call</button><button id="example">See a real example</button></div>
+  <p class="dim" style="margin-top:14px">This page is internal, so don’t share your screen with it open. Calls and notes are saved privately to your account on this page, and only you can open them. <span class="sync"></span>. LinkedIn is read through your MONID connector, for about one US cent or less per person. The web search uses only names, titles and links. Your own notes go to Claude to write the questions, but not into any search.</p>`;
+  crmShow();stat();callList();syncNote();
+}
+let crmQ='',crmR=null,crmMsg='',listQ='',listAll=false;const queue=[];
+const state=c=>job?.T===c?'Preparing…':queue.includes(c)?'In line':c.brief?'Ready':c.err?'Needs a look':'Not prepared';
+function crmShow(){const e=$('crmres');if(!e)return;
+  e.innerHTML=crmMsg?`<p class="dim" style="margin-top:8px">${esc(crmMsg)}</p>`:crmR?`<ul class="pick">${crmR.map((p,i)=>{const c=CALLS.find(x=>x.crm?.person===p.id);return`<li><span><b>${esc(p.name)}</b><br>${esc([p.title,p.org].filter(Boolean).join(', '))}${p.li?'':' <span class="dim">No LinkedIn link saved</span>'}</span>${c?`<button data-open="${esc(c.id)}">Open</button>`:`<button class="go" data-pick="${i}">Prepare</button>`}</li>`}).join('')}</ul>`:''}
+async function crmSearch(){const q=$('crmq').value.trim();crmQ=q;crmR=null;
+  if(q.length<2)crmMsg='Type at least two letters.';else if(!mcp)crmMsg='Pipedrive works when this page is open in Claude.';
+  else{crmMsg='Searching…';crmShow();try{const r=await crmFind(mcp,q);if(crmQ!==q)return;crmR=r;crmMsg=r.length?'':'Nobody found. Try the company name, or paste their LinkedIn link below.'}
+    catch(e){if(crmQ!==q)return;crmMsg={server_not_connected:'Pipedrive isn’t connected. Connect it in your Claude settings.',needs_reauth:'Reconnect Pipedrive in your Claude settings.',not_in_manifest:'Pipedrive wasn’t allowed on this page. Reload and allow it.',approval_required:'Pipedrive needs your approval. Press Find again and allow it.'}[e?.code]||'Pipedrive didn’t answer. Try again.'}}
+  crmShow()}
+async function crmPick(p,b){b.disabled=true;const c=fresh();c.len=S.len;c.crm={person:p.id,org:p.org};c.src.name=p.li||p.name;c.ctx.contact=p.name.split(' ')[0];c.ctx.company=p.org;
+  if(!p.li&&p.orgId)c.src.url=await crmCompany(mcp,p.orgId).catch(()=>'');
+  save(c);const blank=!label(S)||S.demo||S.id==='example';if(blank){S=c;save();strip();prep()}
+  const why=begin(c);if(why){c.err=why;save(c);if(S===c)prep()}
+  crmShow();callList();if(!blank)toast(why?`${p.name}: ${why}`:`${p.name} is in line`)}
+function callList(){const e=$('callbox');if(!e)return;const all=CALLS.filter(keep).sort((a,b)=>b.t-a.t),q=listQ.toLowerCase(),L=all.filter(c=>label(c).toLowerCase().includes(q)),show=listAll||q?L:L.slice(0,6);
+  if(!all.length){e.innerHTML='';return}
+  if(!$('calls'))e.innerHTML=`<div class="block"><h3 id="callh"></h3><input id="listq" type="search" aria-label="Search your calls" placeholder="Search your calls" value="${esc(listQ)}"><ul class="pick" id="calls"></ul></div>`;
+  $('callh').textContent=`Your calls (${all.length})`;$('listq').hidden=all.length<7;
+  const h=show.map(c=>`<li${c===S?' class="on"':''}><span><b>${esc(label(c))}</b><br><span class="dim">${state(c)}</span></span><span class="end">${c===S?'<span class="dim">Open now</span>':`<button data-open="${esc(c.id)}">Open</button>`}<button data-del="${esc(c.id)}" aria-label="Remove ${esc(label(c))}">Remove</button></span></li>`).join('')+(show.length<L.length?`<li><button id="listall">Show all ${L.length}</button></li>`:'');
+  if($('calls').dataset.h!==h){$('calls').innerHTML=h;$('calls').dataset.h=h}}
+function stat(msg){callList();const e=$('status');if(!e)return;const mine=job?.T===S,line=queue.indexOf(S);
+  $('research').disabled=mine||line>=0;$('stop').hidden=!(mine||line>=0);
+  const P=(mine?job.steps:S.err?S.lastSteps:null)||[];$('prog').hidden=!P.length;$('prog').innerHTML=P.map(s=>`<li class="${s.state}">${esc(s.t)}<span>${{wait:'',run:'reading…',ok:'done',bad:esc(s.why||'skipped')}[s.state]}</span></li>`).join('');
+  e.textContent=mine?`Usually one to three minutes. You can leave this open and work on another call. ${mm(Math.floor((Date.now()-job.at)/1000))}`:line>=0?`In line, ${line+1} ahead of it.`:msg!==undefined?msg:S.err||S.note||(sample?'':'This works when the page is open in Claude. You can fill in the details by hand.')}
+const parts=T=>{const A=[classify(T.src.name),classify(T.src.url)].filter(Boolean),get=t=>A.find(x=>x.type===t);return{P:get('person'),K:get('company'),W:get('site'),N:get('name'),bad:get('badlink')}};
+const keyOf=p=>[p.P?.id||p.N?.id,p.K?.id||p.W?.id].filter(Boolean).join('|');
+// Puts a call in line. Returns a reason if it can't be prepared.
+function begin(T){if(!sample)return'This works when the page is open in Claude.';const p=parts(T);
+  if(p.bad)return'That LinkedIn link isn’t a profile or company page. Open the profile and copy the address, for example linkedin.com/in/their-name.';
+  if(!p.P&&!p.K&&!p.W)return p.N?'I need more than a name. Paste their LinkedIn link, or add the company’s LinkedIn page or website.':'Paste their LinkedIn profile, or add the company’s LinkedIn page or website.';
+  if(job?.T===T||queue.includes(T))return'';T.err='';T.note='';queue.push(T);nextUp();return''}
+async function nextUp(){if(job||!queue.length)return;const T=queue.shift();try{await run(T)}finally{job=null;stat();nextUp()}}
+function research(){
+  if(job?.T===S||queue.includes(S))return;const key=keyOf(parts(S));
+  if(key&&(S.demo||S.id==='example'||(S.brief&&S.brief.key!==key))){const src={...S.src},len=S.len,hyp=S.demo||S.id==='example'?'':S.ctx.hypo;if(S.brief?.src){S.src=S.brief.src;save()}S=fresh();S.src=src;S.len=len;if(hyp&&!CALLS.some(c=>c.ctx.hypo===hyp))S.ctx.hypo=hyp;save();strip();prep()}
+  const why=begin(S);stat(why||undefined);if(why)$('s-name').focus()}
+const limit=(p,ms)=>{let t;return Promise.race([p,new Promise((_,j)=>t=setTimeout(()=>j({code:'server_unavailable'}),ms))]).finally(()=>clearTimeout(t))};
+async function run(T){
+  const {P,K,W,N}=parts(T),key=keyOf(parts(T)),me=job={T,ctl:new AbortController(),at:Date.now(),steps:[]},sig=me.ctl.signal;
+  const step=(t,on)=>{const s={t,state:'wait'};if(on)me.steps.push(s);return s};
+  const sP=step('LinkedIn profile',P),sQ=step('Their recent posts',P),sK=step('Company page',P||K),sL=step('Company posts',P||K),sW=step('News and hiring',true),sD=step('Writing your call sheet',true);
+  const stopped=new Promise((_,j)=>sig.addEventListener('abort',()=>j({code:'cancelled'})));stopped.catch(()=>{});
+  const go=async(s,f)=>{s.state='run';stat();try{const r=await Promise.race([f(),stopped]);s.state='ok';stat();return r}catch(e){if(sig.aborted)throw{code:'cancelled'};s.state='bad';s.why=WHYNOT[e?.code]||'couldn’t read it';stat();return null}};
+  const need=()=>{if(!mcp)throw{code:'server_not_connected'}};
+  const clock=setInterval(()=>job===me&&stat(),1000);stat();let msg='',stopCode='';
+  try{
+    const li={person:null,posts:[],company:null,companyPosts:[]};
+    const posts=P?go(sQ,()=>{need();return limit(getPosts(mcp,P.url,sig),75e3)}):null;posts?.catch(()=>{});
+    if(P)li.person=await go(sP,()=>{need();return limit(getPerson(mcp,P.url,sig),75e3)});
+    const now=li.person?.now||[],h=(li.person?.headline||'').toLowerCase(),main=now.findIndex(x=>x.company&&h.includes(x.company.toLowerCase()));if(main>0)now.unshift(now.splice(main,1)[0]);
+    const cu=K?.url||now.find(x=>x.companyUrl)?.companyUrl;
+    const search=(site,company,name,title)=>go(sW,()=>{if(!canSearch)throw{code:'web_search_unavailable'};return sample.json(researchPrompt({site,company,name,hint:title}),{webSearch:true,signal:sig,cache:T.brief?false:{gcTime:36e5}})});
+    let webP=!K&&now[0]?.company?search(W?.url||'',now[0].company,li.person.name,now[0].title):null;webP?.catch(()=>{});
+    if(cu)li.company=await go(sK,()=>{need();return limit(getCompany(mcp,cu,sig),75e3)});else{sK.state='bad';sK.why=li.person?'no company on their profile':'needs their profile'}
+    const cposts=li.company?.slug?go(sL,()=>limit(getCompanyPosts(mcp,li.company.slug,sig),75e3)):(sL.state='bad',sL.why='needs the company page',null);cposts?.catch(()=>{});
+    const name=li.person?.name||N?.name||'',title=now[0]?.title||'',company=li.company?.name||now[0]?.company||'',site=W?.url||li.company?.website||'';
+    if(!company&&!site)throw{code:'nothing_found'};
+    let R=cleanResearch({});
+    const web=await(webP||search(site,company,name,title));
+    if(web)R=cleanResearch(web);
+    li.posts=(await posts)||[];li.companyPosts=(await cposts)||[];
+    const hasLi=!!(li.person||li.company);
+    if(!hasLi&&!web&&!T.src.paste.trim())throw{code:'nothing_found'};
+    sD.state='run';stat();
+    const D=cleanDraft(await Promise.race([sample.json(draftPrompt({research:R,name:name||N?.name,hint:title,paste:T.src.paste.trim(),hypo:T.ctx.hypo.trim(),li:hasLi?li:null}),{signal:sig,cache:false}),stopped]));
+    if(!D.questions.length)throw{code:'invalid_json'};
+    D.mentions=D.mentions.map(m=>{const p=(m.id[0]==='P'?li.posts:li.companyPosts)[m.id.slice(1)-1];return p&&{say:m.say,url:p.url,date:p.date}}).filter(Boolean);
+    sD.state='ok';
+    const same=(a,b)=>{a=a.toLowerCase();b=b.toLowerCase();return a&&b&&(a.includes(b)||b.includes(a))};
+    let warn='';
+    if(li.person&&K&&li.company&&!now.some(x=>same(x.company,li.company.name)))warn=`Their profile doesn’t show a current job at ${li.company.name}. ${now[0]?`It shows ${now[0].title} at ${now[0].company}.`:'It shows no current job.'}`;
+    else if(li.person&&T.crm?.org&&now.length&&!now.some(x=>same(x.company,T.crm.org)))warn=`Pipedrive has them at ${T.crm.org}, but their LinkedIn shows ${now[0].title} at ${now[0].company}. They may have moved.`;
+    else if(li.person&&!K&&now.length>1)warn=`Their profile lists ${now.length} current jobs. I used ${company}. For another one, paste that company’s link too.`;
+    const x=T.ctx;T.brief={key,name,src:{...T.src},at:Date.now(),research:R,draft:D,warn,li:hasLi?{person:li.person&&{name:li.person.name,headline:li.person.headline,url:li.person.url,articles:li.person.articles,now:li.person.now.map(({title,company,from,to})=>({title,company,from,to})),past:li.person.past.map(({title,company,from,to})=>({title,company,from,to}))},company:li.company&&{...li.company,about:''}}:null};T.pitch='';
+    Object.assign(x,{company:company||R.company.name||W?.id||x.company,contact:li.person?.first||name.split(/\s+/)[0]||x.contact,role:D.role||x.role,need:D.need!=='unsure'?D.need:x.need,region:D.region||x.region,industry:D.industry||x.industry,group:groupFor(li.company?.people||0,/bank/i.test(`${li.company?.name} ${li.company?.industry}`)?'bank':D.industry||x.industry,D.group)||x.group,bank:D.regulated||D.industry==='bank'||x.bank,init:D.init||x.init,trigger:D.trigger||x.trigger});
+    for(const k in T.asked)if(k.includes('-x'))delete T.asked[k];
+  }catch(e){stopCode=String(e?.code||'');if(sD.state==='run'){sD.state='bad';sD.why='stopped'}msg=e?.code==='nothing_found'?'I couldn’t read enough to work with. Check the link, or add the company’s LinkedIn page or website.':FAIL[e?.code]||'Something went wrong. Try again.'}
+  clearInterval(clock);const kept=me.steps.filter(s=>s.state==='bad'&&s!==sD);
+  T.err=msg;T.note=msg||!kept.length?'':`Done, but without: ${kept.filter((s,i)=>!/^needs/.test(s.why)&&kept.findIndex(z=>z.why===s.why)===i).map(s=>`${s.t.toLowerCase()} (${s.why})`).join(', ')}.`;T.lastSteps=msg?me.steps.filter(s=>s.state!=='wait'):null;job=null;
+  // These won't clear by themselves, so don't burn through the rest of the line.
+  if(/not_granted|sampling_disabled|session_expired|rate_limited/.test(stopCode))for(const c of queue.splice(0)){c.err=msg;save(c)}
+  if(CALLS.includes(T)||T===S)save(T);
+  if(T===S&&view==='prep'){const top=scrollY<300;prep();if(!msg&&top)document.querySelector('.sheet')?.scrollIntoView({block:'start'})}
+  else if(!sig.aborted)toast(msg?`${label(T)}: ${msg}`:`${label(T)} is ready`,msg?null:()=>openCall(T),'Open');
+}
+const has=(l,k)=>n(k)?`${l}: ${n(k)}`:null;
+const email=()=>{const c=S.ctx;return[`Subject: Recap of our call${c.company?`: ${c.company}`:''}`,'',`Hi ${c.contact||'there'},`,'','Thank you for your time today. Here’s what I understood.','',
+  has('What you want to achieve','success'),has('Date that matters','date'),has('What’s in the way','problem'),has('What it affects','impact'),has('What stays with your team','owns'),has('What we need to check','unknown'),'',
+  has('Next step','next')||'Next step: add who does what, and the date','','Please correct anything I’ve misunderstood.','','Best regards,'].filter(x=>x!==null).join('\n')};
+const pipe=()=>{const c=S.ctx,o=(l,k)=>`${l}: ${n(k)||'UNKNOWN'}`,t=CRIT.map((x,i)=>`${i+1}. ${x}: ${S.score[i]??'not scored'}`);
+  return[`Account: ${c.company||'UNKNOWN'}`,`Contact: ${[c.contact,role()?.[0]].filter(Boolean).join(', ')||'UNKNOWN'}`,`ICP group: ${S.ctx.group?ICP[S.ctx.group].n:'UNKNOWN'}`,`Likely service: ${need().n}`,`Trigger: ${c.trigger||'UNKNOWN'}`,o('Attendees','attend'),o('Their goal for the call','goal'),o('Priority and sponsor','priority'),'',
+  o('PROBLEM (their words)','problem'),o('ROOT CAUSE','cause'),`OUR HYPOTHESIS (unconfirmed): ${c.hypo||'none written'}`,o('IMPACT','impact'),o('SUCCESS MEASURE','success'),o('CRITICAL EVENT','date'),'',o('OWNERSHIP','people'),o('CLIENT KEEPS','owns'),o('FUNDING, RANGE, MODEL','money'),o('SUPPLIER ROUTE','route'),o('DECISION PROCESS','process'),o('ALTERNATIVES','comp'),o('TECHNICAL NOTES','tech'),o('TO VALIDATE','unknown'),'',o('NEXT STEP','next'),'','ICP CHECK',...ICPFIT.map(([k,t])=>`${t}: ${S.done['i-'+k]?'yes, confirmed on the call':S.brief?.draft.icp?.[k]?'likely, '+S.brief.draft.icp[k]:'UNKNOWN'}`),'','SCORECARD (0 unknown, 1 stated, 2 verified)',...t].join('\n')};
+const at=(ids,v)=>ids.filter(i=>(S.score[i-1]??0)<v);
+const GATES=[['Create the deal',()=>at([1,2,3,7],1),'A dated funding decision can stand in for number 3.'],['Start scoping',()=>at([1,2,3,4],1),'Also needs a Delivery or Recruitment owner for number 10.'],['Send a proposal',()=>[...new Set([...at([1,2,3,5,6,10],2),...at([4,7,8,11],1)])].sort((a,b)=>a-b),'Delivery, Recruitment and Finance must all confirm first.'],['Commit it in the forecast',()=>[...new Set([...at([1,2,3,4,5,6,7,8,9,10,11],1),...at([3,5,6,8,10],2)])].sort((a,b)=>a-b),'Reviewed by your sales lead.']];
+const gates=()=>GATES.map(([t,f,h])=>{const x=f();return`<div class="fld gate"><b>${t}<span class="${x.length?'':'ok'}">${x.length?'Not yet':'Ready'}</span></b>${x.length?`Raise ${x.length>1?'numbers':'number'} ${x.join(', ')}. `:''}${h}</div>`}).join('');
+function wrap(){
+  const empty=[['success','outcome'],['date','date'],['problem','problem'],['impact','impact'],['owns','what stays with them'],['next','next step']].filter(x=>!n(x[0])).map(x=>x[1]);
+  $('v-wrapup').innerHTML=`<h2>Finish it the same day</h2><p class="lead">Both texts are built from your call notes. Read them before you use them.</p>
+  <div class="two"><div><h3>Recap email to the client</h3>${empty.length?`<p>Not in your notes yet: ${empty.join(', ')}.</p>`:''}<pre id="mail">${esc(email())}</pre><button class="go" data-copy="mail">Copy email</button><p style="margin-top:14px">Budget, people and competitor notes are left out on purpose.</p></div>
+  <div><h3>Note for Pipedrive</h3><pre id="pipe">${esc(pipe())}</pre><button class="go" data-copy="pipe">Copy note</button></div></div>
+  <div class="two"><div><h3>Are they our kind of client?</h3><p>Tick what they confirmed on the call.${S.ctx.group?` ICP group: ${ICP[S.ctx.group].n}.`:''}</p>${ICPFIT.map(([k,t])=>`<label class="ck"><input type="checkbox" id="i-${k}" data-done="i-${k}"${S.done['i-'+k]?' checked':''}><span>${t}</span></label>`).join('')}</div><div><h3>Signs they aren’t</h3><ul>${ANTI.map(x=>`<li>${x}</li>`).join('')}</ul></div></div>
+  <div class="two"><div><h3>Score what you can prove</h3><p>0 is unknown. 1 is one person said so. 2 is documented, or confirmed by a second person.</p>
+  ${CRIT.map((x,i)=>`<div class="sc"><span>${i+1}. ${x}</span><span class="seg" role="group" aria-label="${x}">${[0,1,2].map(v=>`<button data-sc="${i}" data-v="${v}" aria-pressed="${S.score[i]===v}">${v}</button>`).join('')}</span></div>`).join('')}</div>
+  <div><h3>What you’re ready to do</h3><div id="gates">${gates()}</div><p style="margin-top:12px">A high score elsewhere never makes up for a 0 on the problem, funding, budget holder or feasibility. These gates are proposed in the playbook and still need sales leadership’s sign-off.</p>
+  <h3 style="margin-top:26px">Before the end of the day</h3>${ck('a',AFTER)}</div></div>`;
+}
+function why(){
+  $('v-why').innerHTML=`<h2>Why the script is built this way</h2><p class="lead">The method, lines and limits come from your discovery playbook. I checked its main numbers and added the newer research below.</p>
+  <table class="stack block"><thead><tr><th style="width:36%">What the research found</th><th style="width:34%">What it changed here</th><th>Source and strength</th></tr></thead><tbody>${EVID.map(e=>`<tr><td>${e[0]}</td><td>${e[1]}</td><td><a href="${e[3]}">${e[2]}</a><br>${e[4]}</td></tr>`).join('')}</tbody></table>
+  <div class="two"><div><h3>What’s official and what isn’t</h3><ul><li>The five blocks of the 30-minute call are official. I split two of them, so Context, Blocked and Impact share minutes 3 to 12, and Money and Decision share 20 to 26.</li><li>The 15, 45 and 60-minute versions, and the scorecard gates, are proposals in the playbook.</li><li>Questions tagged “Added from research” aren’t in the playbook, along with one follow-up on AI tools.</li><li>“What we do, in plain words” is a draft built from the approved messaging. The official 60-second version is in the Handbook, which I couldn’t find.</li><li>The ICP groups come from your messaging guidelines, which call them a working hypothesis. The group is picked from LinkedIn headcount, so check it if the number looks wrong.</li><li>Tailored questions are written by Claude from LinkedIn and public web pages. Open the source links before you rely on a fact.</li></ul></div>
+  <div><h3>Settle these with your lead</h3><ul><li>Client names: the playbook allows some for private sales use, but the messaging rules in the repository need a contract check and approval each time, and the sales rules there say never. No client is named here.</li><li>Rate card: Finance still has to confirm that it’s the client’s price, and not our cost.</li><li>Talk time: the playbook says the client should do most of the talking. Gong’s won deals averaged 57% seller talk, so aim for short turns instead of a ratio.</li></ul></div></div>`;
+}
+function objs(){
+  const f=$('find').value.toLowerCase().split(/\s+/).filter(Boolean);
+  const r=OBJ.filter(o=>f.every(w=>o.join(' ').toLowerCase().includes(w))).map(o=>o[5].startsWith('intro')?[o[0],o[1],o[2],esc(pitch()),o[4],o[5]]:o);
+  $('objs').innerHTML=r.map((o,i)=>`<details${f.length&&i<2?' open':''}><summary>“${o[0]}”</summary>${o[2]?`<p class="lab">Ask</p><p class="big">“${o[2]}”</p>`:''}<p class="lab">Then say</p><p class="big">“${o[3]}”</p><p class="lab">Next step</p><p>${o[4]}</p></details>`).join('')||'<p style="margin-top:14px">Nothing matches. Ask: “Can you tell me more about what’s behind that?”</p>';
+}
+const DRAW={prep,call,wrapup:wrap,why};
+let tabNow='they';
+function drawer(o,tab){if(o){tabNow=tab||'they';$('draw').hidden=false;const p=tabNow==='pitch';$('t-they').setAttribute('aria-pressed',!p);$('t-pitch').setAttribute('aria-pressed',p);$('find').hidden=p;
+    if(p){const w=S.brief?.draft.ways?.length?S.brief.draft.ways:WAYS.map(x=>x[1]);$('objs').innerHTML=`<p class="lab" style="margin-top:14px">Say</p><p class="big">“${esc(pitch())}”</p><p class="lab" style="margin-top:18px">If they want more</p>${WAYS.map((x,i)=>`<p><b>${x[0]}.</b> ${esc(w[i])}</p>`).join('')}<p style="margin-top:14px">Then go back to them: “${esc(cur().id==='open'?`What’s happening with ${C().init}?`:'So, back to your side.')}”</p>`;$('t-pitch').focus({preventScroll:true})}
+    else{$('find').value='';objs();$('find').focus()}}
+  else{$('draw').hidden=true;$(tabNow==='pitch'?'pitchb':'they').focus({preventScroll:true})}}
+function show(){const h=location.hash.slice(1);view=VIEWS.includes(h)?h:'call';
+  VIEWS.forEach(v=>$('v-'+v).hidden=v!==view);
+  document.querySelectorAll('nav a').forEach(a=>a.getAttribute('href')==='#'+view?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));
+  DRAW[view]();$('foot').hidden=view!=='call'}
+function goTo(i,focus){$('toast').hidden=true;S.step=Math.max(0,Math.min(steps().length-1,i));save();strip();
+  if(view!=='call')location.hash='call';else call();
+  scrollTo(0,0);if(focus)setTimeout(()=>$('n-'+focus)?.focus(),60)}
+function toast(t,u,b){$('undo').textContent=b||'Undo';undo=u||null;$('tmsg').textContent=t;$('undo').hidden=!u;$('toast').hidden=false;clearTimeout(hideT);hideT=setTimeout(()=>$('toast').hidden=true,u?9000:2500)}
+const openCall=c=>{S=c;try{localStorage.setItem(KEY,JSON.stringify(S))}catch{}strip();if(view!=='prep')location.hash='prep';else show();scrollTo(0,0)};
+function swap(next,msg){const old=S;S=next;save();strip();show();toast(msg,()=>{S=old;strip();show()})}
+
+document.addEventListener('click',async e=>{
+  const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+  if(d.step)goTo(+d.step);
+  else if(d.gap)goTo(steps().findIndex(s=>s.id===d.to),d.gap);
+  else if(d.sc){const i=+d.sc,v=+d.v;if(S.score[i]===v)delete S.score[i];else S.score[i]=v;save();
+    b.parentElement.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',S.score[i]===+x.dataset.v));$('gates').innerHTML=gates();$('pipe').textContent=pipe()}
+  else if(d.copy){try{await navigator.clipboard.writeText(d.copy==='plain'?plain():$(d.copy).textContent);toast('Copied')}catch{if(d.copy==='plain')return toast('Your browser blocked copying');getSelection().selectAllChildren($(d.copy));toast('Selected. Press Ctrl or Cmd and C to copy.')}}
+  else if(b.id==='run'){const t=S.timer;if(t.at){t.acc+=Date.now()-t.at;t.at=0}else t.at=Date.now();save();tick()}
+  else if(b.id==='tocall')location.hash='call';
+  else if(b.id==='next')cur().id==='close'?location.hash='wrapup':goTo(S.step+1);
+  else if(b.id==='back')goTo(S.step-1);
+  else if(b.id==='they'||b.id==='t-they')drawer(true,'they');
+  else if(b.id==='pitchb'||b.id==='t-pitch')drawer(true,'pitch');
+  else if(b.id==='research')research();
+  else if(b.id==='stop'){const i=queue.indexOf(S);if(i>=0){queue.splice(i,1);stat()}else if(job?.T===S)job.ctl.abort()}
+  else if(b.id==='crmgo')crmSearch();
+  else if(d.pick)crmPick(crmR[+d.pick],b);
+  else if(b.id==='listall'){listAll=true;callList()}
+  else if(b.id==='unpitch'){S.pitch='';save();prep()}
+  else if(d.rm){const q=S.brief.draft.questions,x=q.splice(+d.rm,1)[0],i=+d.rm;save();prep();toast('Question removed',()=>{q.splice(i,0,x);save();prep()})}
+  else if(d.open){const x=CALLS.find(c=>c.id===d.open);if(x)openCall(x)}
+  else if(d.del){const x=CALLS.find(c=>c.id===d.del);if(!x)return;const i=queue.indexOf(x);if(i>=0)queue.splice(i,1);if(job?.T===x)job.ctl.abort();const was=x===S;dropCall(x);if(was){S=fresh();save();strip();show()}else callList();crmShow();toast('Call removed',()=>{save(x);if(was)openCall(x);else callList()})}
+  else if(b.id==='shut')drawer(false);
+  else if(b.id==='demo'){const x=load(DEMO);x.demo=true;swap(x,'Practice call loaded');location.hash='call'}
+  else if(b.id==='example'){try{const r=await fetch('example.json');if(!r.ok)throw 0;const x=load(await r.json());x.id='example';swap(x,'Real example loaded');location.hash='prep';scrollTo(0,0)}catch{toast('The example isn’t available here')}}
+  else if(b.id==='new')swap(fresh(),'New call started');
+  else if(b.id==='undo'&&undo){const f=undo;undo=null;$('toast').hidden=true;f()}
+});
+document.addEventListener('input',e=>{
+  const d=e.target.dataset;
+  if(e.target.id==='find')return objs();
+  if(e.target.id==='listq'){listQ=e.target.value;return callList()}
+  if(e.target.id==='crmq'){crmQ=e.target.value;return}
+  if(d.note){S.notes[d.note]=e.target.value;save();side()}
+  else if(d.q){S.asked[d.q]=e.target.checked;save();side()}
+  else if(d.done){S.done[d.done]=e.target.checked;save();if($('pipe'))$('pipe').textContent=pipe()}
+  else if(d.ctx){S.ctx[d.ctx]=e.target.type==='checkbox'?e.target.checked:e.target.value;save();if(e.target.tagName==='SELECT'){$('card').innerHTML=roleCard();if($('icpbox'))$('icpbox').innerHTML=icpBox();if(!S.pitch&&!S.brief)$('pitch').value=pitch()}}
+  else if(d.src){S.src[d.src]=e.target.value;save()}
+  else if('pitch' in d){S.pitch=e.target.value;save()}
+  else if(d.bq){S.brief.draft.questions[+d.bq].q=e.target.value;save()}
+  else if(e.target.id==='len'){const id=cur().id;S.len=+e.target.value;S.step=Math.max(0,steps().findIndex(s=>s.id===id));save();strip();show()}
+});
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape'&&!$('draw').hidden)return drawer(false);
+  if(e.key==='Enter'&&e.target.id==='crmq')return crmSearch();
+  if(e.key==='Enter'&&/^s-(url|name)$/.test(e.target.id))return research();
+  if(e.target.closest('input,textarea,select')||e.metaKey||e.ctrlKey||e.altKey)return;
+  if(view==='call'&&e.key==='ArrowRight')goTo(S.step+1);
+  else if(view==='call'&&e.key==='ArrowLeft')goTo(S.step-1);
+  else if(e.key==='/'){e.preventDefault();drawer(true)}
+});
+addEventListener('hashchange',()=>{show();scrollTo(0,0)});
+function boot(d){let l=null;try{l=JSON.parse(localStorage.getItem(KEY))}catch{}
+  try{CALLS=(JSON.parse(localStorage.getItem(LIB))||[]).filter(x=>x&&x.ctx).map(load)}catch{CALLS=[]}
+  S=load(d&&d.ctx?d:l);const same=CALLS.findIndex(c=>c.id===S.id);if(same>=0)CALLS[same]=S;else if(keep(S))CALLS.push(S);strip();show();
+  document.addEventListener('visibilitychange',()=>document.hidden&&flush());addEventListener('pagehide',flush);
+  Promise.all([window.claude?.use?.('db'),window.claude?.use?.('user')]).then(async([db,user])=>{const id=db&&user&&await user.id();if(!id){synced='local';return syncNote()}
+    col=db.collection('data/users/'+id);col.onSnapshot(merge,e=>{synced='local';col=null;syncNote()})}).catch(()=>{synced='local';syncNote()});
+  window.claude?.use?.('sample').then(async s=>{if(!s)return;const m=await s.limits().catch(()=>null);sample=s;canSearch=!!m?.webSearch;if(view==='prep')stat()}).catch(()=>{});
+  window.claude?.use?.('mcp').then(m=>{mcp=m}).catch(()=>{});setInterval(()=>S.timer.at&&tick(),1000)}
+window.claude?.hot?.ready?window.claude.hot.ready(boot):boot(window.claude?.hot?.data??null);
+}

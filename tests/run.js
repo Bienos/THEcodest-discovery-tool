@@ -1,0 +1,2 @@
+const {spawn} = require('child_process'), fs = require('fs'), path = require('path');
+Promise.all(fs.readdirSync(__dirname).filter(f => f.endsWith('.test.js')).map(f => new Promise(done => { let out = ''; const c = spawn(process.execPath, [path.join(__dirname, f)]); c.stdout.on('data', d => out += d); c.stderr.on('data', d => out += d); c.on('close', code => { process.stdout.write(out); done(code); }); }))).then(r => { const bad = r.filter(Boolean).length; console.log(bad ? `${bad} test file(s) failed` : 'All tests passed'); process.exit(bad ? 1 : 0); });

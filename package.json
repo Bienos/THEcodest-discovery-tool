@@ -1,0 +1,8 @@
+{
+  "name": "thecodest-discovery-tool",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Discovery call sheet for The Codest sales calls",
+  "scripts": { "test": "node tests/run.js" },
+  "devDependencies": { "playwright": "1.63.0" }
+}

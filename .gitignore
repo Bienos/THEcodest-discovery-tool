@@ -1,0 +1,5 @@
+node_modules/
+.env*
+*.log
+# Real prospect data never goes in this repository
+page/example.json
