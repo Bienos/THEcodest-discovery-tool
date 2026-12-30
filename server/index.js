@@ -41,7 +41,10 @@ async function start(cfg) {
       const id = calls && /^\/api\/calls\/([a-z0-9_-]{1,60})$/i.exec(at)?.[1];
       if (id && m === 'DELETE') { await calls.remove(who, id); return out({ok: true}); }
       if (id && m === 'PUT') { const b = JSON.parse(await read(req, 3e5)); if (typeof b.s !== 'string' || !Number.isSafeInteger(b.t)) return out({error: 'bad_request'}, 400); await calls.save(who, id, {t: b.t, label: String(b.label || '').slice(0, 200), s: b.s}); return out({ok: true}); }
-      const file = files.get(at === '/' ? '/index.html' : at); if (!file || (m !== 'GET' && m !== 'HEAD')) return out({error: 'not_found'}, 404);
+      const file = files.get(at === '/' ? '/index.html' : at);
+      // A mistyped or old address opens the call sheet instead of an error.
+      if (!file && m === 'GET' && !at.startsWith('/api/') && /text\/html/.test(req.headers.accept || '')) return reply(303, '', {location: '/#prep'});
+      if (!file || (m !== 'GET' && m !== 'HEAD')) return out({error: 'not_found'}, 404);
       reply(200, m === 'HEAD' ? '' : file.body, {'content-type': file.type, 'cache-control': at.startsWith('/fonts/') ? 'private, max-age=604800' : 'no-cache'});
     } catch (e) { const known = e?.code && !(e instanceof Error); if (!known) console.error(JSON.stringify({failed: at.replace(/calls\/.*/, 'calls'), error: e?.name, code: e?.code})); if (!res.headersSent) out({error: known ? e.code : e instanceof SyntaxError ? 'bad_request' : 'unavailable'}, known ? e.status || 200 : e instanceof SyntaxError ? 400 : 500); else res.end(); }
   });
