@@ -32,7 +32,9 @@ ${company?`Company: ${company}\n`:''}${site?`Company website: ${site}`:''}
 Person: ${name||'not given'}
 ${hint?`Extra hint about the person (title or profile link): ${hint}`:''}
 
-Search for: what the company does and its industry; size and head office; news from the last 12 months; what it is hiring for in engineering; its technology, products, launches, funding, regulation or partnerships; and the person's current role, plus talks, articles or interviews about their work.
+Start with the company's own website: what it sells, its news or press page, and its careers page. Then search more widely.
+
+Search for: what the company does and its industry; size and head office; news from the last 12 months; what it is hiring for in engineering; its technology, products, launches, funding, regulation or partnerships; the programming languages, cloud and tools named in its job ads or engineering blog; who leads technology, product, delivery and procurement there; outside software suppliers it has named; and the person's current role, plus talks, articles or interviews about their work.
 
 Rules:
 - Report only what you found on a page, with that page's URL. If you can't tell which page a fact came from, leave its url empty. If sources disagree, say so in "unsure". Never fill a gap from memory or by guessing. An empty field is better than a wrong one.
@@ -44,6 +46,9 @@ Rules:
 Reply with only this JSON:
 {"company":{"name":"","does":"one plain sentence","industry":"","size":"e.g. about 900 people, or empty","hq":"city, country","url":""},
 "person":{"found":true,"name":"","title":"","about":"one or two sentences on their work","url":""},
+"stack":["technologies their own job ads or pages name, at most 8"],
+"others":[{"name":"","title":"current title of someone else there who could be involved, at most 4","url":""}],
+"suppliers":["outside software suppliers named publicly, at most 3"],
 "facts":[{"text":"one sentence","kind":"news|hiring|technology|product|funding|regulation|person","date":"month and year, or empty","url":""}],
 "unsure":["what you could not confirm"]}`}
 
@@ -83,6 +88,12 @@ WRITE
 - "opener": one natural sentence on something specific and professional, to start the call. Empty if nothing real was found. No flattery.
 - "background": one or two sentences on their career path and what it suggests they'll care about on a call. Empty if you only have their name.
 - "mentions": up to 3 of the numbered posts worth bringing up, as {"id":"P2","say":"a natural way to mention it, under 25 words"}. Work topics only: skip family, health, politics, religion, bereavement and job loss. Prefer their own posts (P) to the company's (C), and say it naturally if one is more than a few months old.
+- "plan": how to run this call, following The Codest's playbook.
+  - "goal": the one result to leave with, under 30 words. A first call finds the problem, its impact, who owns it and the route to buy, then books a next step with someone new in it. It never sells.
+  - "gaps": the 3 points that matter most for this person and company and that nobody can know yet, as {"c":number,"why":"why it matters here, under 16 words"}. Choose from: ${Object.keys(CRITQ).map(k=>`${k} = ${CRIT[k-1]}`).join('; ')}.
+  - "objections": the 2 or 3 pushbacks this person is most likely to raise, as {"o":number,"why":"what suggests it, under 16 words"}. Choose from: ${OBJ.map((o,i)=>`${i+1} = ${o[0]}`).join('; ')}.
+  - "room": 1 to 3 people to bring into the next conversation, as {"who":"","why":"under 14 words"}. Name someone only if the research names them with a current title. Otherwise give the role.
+  - "terms": up to 4 technical terms they're likely to use, taken from their posts, stack or job ads, as {"term":"","means":"plain explanation for a salesperson, under 20 words"}.
 - "dontAsk": up to 4 things that are already public, so asking would look unprepared.
 - "trigger": finishes "I read about ...", from a dated fact, spoken to the prospect ("your launch of ..."), no full stop. Empty if none.
 - "regulated": true for banks, insurers, payment or lending firms, health providers and similar supervised businesses.
@@ -94,11 +105,12 @@ NEVER in anything they'd say: client names, claims of past work or experience, n
 Choose keys. role: ${list(ROLES,v=>v[0])}. need: ${list(NEEDS,v=>v.n)}. region: ${list(REGIONS,v=>v[0])}. industry: ${list(INDUSTRIES,v=>v[0])}. Use "" when nothing fits; use need "unsure" unless the evidence is clear.
 
 Reply with only this JSON:
-{"role":"","need":"unsure","region":"","industry":"","regulated":false,"trigger":"","init":"","opener":"","summary":"two sentences: who they are and why this call could matter to them","fit":{"level":"check","why":""},"hypotheses":[{"text":"","why":""}],"questions":[{"step":"context","q":"","why":"","tests":"trigger"}],"group":"","icp":{"matters":{"known":false,"note":""},"team":{"known":false,"note":""},"letin":{"known":false,"note":""},"value":{"known":false,"note":""},"open":{"known":false,"note":""}},"insight":"","background":"","mentions":[{"id":"P1","say":""}],"pitch":"","ways":["","",""],"dontAsk":[""]}`}
+{"role":"","need":"unsure","region":"","industry":"","regulated":false,"trigger":"","init":"","opener":"","summary":"two sentences: who they are and why this call could matter to them","fit":{"level":"check","why":""},"hypotheses":[{"text":"","why":""}],"questions":[{"step":"context","q":"","why":"","tests":"trigger"}],"group":"","icp":{"matters":{"known":false,"note":""},"team":{"known":false,"note":""},"letin":{"known":false,"note":""},"value":{"known":false,"note":""},"open":{"known":false,"note":""}},"insight":"","background":"","mentions":[{"id":"P1","say":""}],"plan":{"goal":"","gaps":[{"c":3,"why":""}],"objections":[{"o":2,"why":""}],"room":[{"who":"","why":""}],"terms":[{"term":"","means":""}]},"pitch":"","ways":["","",""],"dontAsk":[""]}`}
 
-function cleanResearch(r){const c=r?.company||{},p=r?.person||{};
+function cleanResearch(r){const c=r?.company||{},p=r?.person||{},list=(x,n,m)=>(Array.isArray(x)?x:[]).slice(0,n).map(y=>tidy(y,m)).filter(Boolean);
   return{company:{name:tidy(c.name,90),does:tidy(c.does,300),industry:tidy(c.industry,80),size:tidy(c.size,60),hq:tidy(c.hq,80),url:okUrl(c.url)},
   person:{found:p.found===true,name:tidy(p.name,90),title:tidy(p.title,120),about:tidy(p.about,400),url:okUrl(p.url)},
+  stack:list(r?.stack,8,40),suppliers:list(r?.suppliers,3,90),others:(Array.isArray(r?.others)?r.others:[]).slice(0,4).map(x=>({name:tidy(x?.name,90),title:tidy(x?.title,120),url:okUrl(x?.url)})).filter(x=>x.name&&x.title),
   facts:(Array.isArray(r?.facts)?r.facts:[]).slice(0,7).map(f=>({text:tidy(f?.text,320),kind:tidy(f?.kind,20),date:tidy(f?.date,30),url:okUrl(f?.url)})).filter(f=>f.text),
   unsure:(Array.isArray(r?.unsure)?r.unsure:[]).slice(0,4).map(x=>tidy(x,200)).filter(Boolean)}}
 function cleanDraft(d){const key=(o,k)=>typeof k==='string'&&Object.hasOwn(o,k)?k:'',arr=x=>Array.isArray(x)?x:[];
@@ -110,5 +122,7 @@ function cleanDraft(d){const key=(o,k)=>typeof k==='string'&&Object.hasOwn(o,k)?
   hypotheses:arr(d?.hypotheses).slice(0,3).map(h=>({text:tidy(h?.text,260),why:tidy(h?.why,240)})).filter(h=>h.text),
   questions:arr(d?.questions).map(q=>({step:q?.step,q:tidy(q?.q,320),why:tidy(q?.why,140),tests:['trigger','job','fear','fit'].includes(q?.tests)?q.tests:''})).filter(q=>q.q&&cap[q.step]&&(used[q.step]=(used[q.step]||0)+1)<=cap[q.step]),
   group:Object.hasOwn(ICP,d?.group||'')?d.group||'':'',icp:Object.fromEntries(ICPFIT.map(([k])=>{const note=tidy(d?.icp?.[k]?.note,160);return[k,d?.icp?.[k]?.known===true&&note?note:'']})),insight:tidy(d?.insight,260),background:tidy(d?.background,420),mentions:arr(d?.mentions).slice(0,3).map(m=>({id:String(m?.id||''),say:tidy(m?.say,260)})).filter(m=>/^[PC][1-8]$/.test(m.id)&&m.say),pitch:pitch&&!RISKY.test(pitch)?pitch:'',swapped:!!pitch&&RISKY.test(pitch),ways:ways.length===3&&ways.every(w=>w&&!RISKY.test(w))?ways:[],
+  plan:(p=>{const pick=(x,k,ok,n)=>{const got=new Set();return arr(x).map(y=>({[k]:Number(y?.[k]),why:tidy(y?.why,150)})).filter(y=>ok(y[k])&&!got.has(y[k])&&got.add(y[k])).slice(0,n)};
+    return{goal:tidy(p?.goal,260),gaps:pick(p?.gaps,'c',c=>Object.hasOwn(CRITQ,c),3),objections:pick(p?.objections,'o',o=>Number.isInteger(o)&&!!OBJ[o-1],3),room:arr(p?.room).slice(0,3).map(x=>({who:tidy(x?.who,140),why:tidy(x?.why,150)})).filter(x=>x.who),terms:arr(p?.terms).slice(0,4).map(x=>({term:tidy(x?.term,50),means:tidy(x?.means,180)})).filter(x=>x.term&&x.means)}})(d?.plan),
   dontAsk:arr(d?.dontAsk).slice(0,4).map(x=>tidy(x,160)).filter(Boolean)}}
 const FAIL={not_granted:'Claude wasn’t allowed to run on this page, so there’s no research. Reload the page and allow it, or fill in the details by hand.',sampling_disabled:'Claude isn’t available on this account. You can still fill in the details by hand.',web_search_unavailable:'Web search isn’t available here. Paste some text about them below and try again.',rate_limited:'You’ve hit a usage limit. Wait a little, then try again.',session_expired:'Sign in to Claude again, then try once more.',invalid_json:'The answer came back incomplete. Try again.',refused:'Claude declined this one. Check the link and the name, then try again.',cancelled:'Stopped.'};

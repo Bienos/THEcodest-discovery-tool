@@ -125,19 +125,26 @@ const link=(u,t)=>u?`<a href="${esc(u)}" target="_blank" rel="noopener">${esc(t)
 const host=u=>{try{return new URL(u).hostname.replace(/^www\./,'')}catch{return''}};
 const icpBox=()=>{const g=ICP[S.ctx.group],k=S.brief?.draft.icp||{};if(!S.ctx.group)return'';return `<div class="block"><h3>Our ICP: ${g.n}</h3><div class="two" style="margin-bottom:8px"><div><p><b>Usual situation:</b> ${g.sit}</p><p><b>Listen for:</b> ${g.trig}.</p></div><div><p><b>Biggest fear:</b> ${g.fear}</p><p><b>Best way in:</b> ${g.way}</p></div></div>
   <ul class="icp">${ICPFIT.map(([id,t,q])=>`<li><span><b>${t}</b><br>${k[id]?esc(k[id]):`Ask: “${q}”`}</span><span class="${k[id]?'':'ask'}">${k[id]?'Known':'Find out'}</span></li>`).join('')}</ul></div>`};
+const planBox=d=>{const p=d.plan;if(!p||!(p.goal||p.gaps.length))return'';return`<div class="block"><h3>Your plan for this call</h3>${p.goal?`<p style="font-size:18px;color:var(--navy)">${esc(p.goal)}</p>`:''}
+  <div class="two" style="margin-bottom:0"><div>${p.gaps.length?`<p class="lab">Find out</p><ul>${p.gaps.map(g=>`<li><b>${CRIT[g.c-1]}.</b> ${esc(g.why)}<br>Ask: “${CRITQ[g.c]}”</li>`).join('')}</ul>`:''}
+  <p class="lab" style="margin-top:14px">Aim for this next step</p><p>“Here’s what I’d suggest: ${esc(need().s)}.”</p>${p.room.length?`<p class="lab" style="margin-top:14px">Get in the room</p><ul>${p.room.map(r=>`<li><b>${esc(r.who)}</b> ${esc(r.why)}</li>`).join('')}</ul>`:''}</div>
+  <div>${p.objections.length?`<p class="lab">They’ll probably say</p>${p.objections.map(x=>{const o=OBJ[x.o-1];return`<details><summary>“${o[0]}”</summary><p class="dim">${esc(x.why)}</p>${o[2]?`<p><b>Ask:</b> “${o[2]}”</p>`:''}<p><b>Then say:</b> “${o[5].startsWith('intro')?esc(pitch()):o[3]}”</p><p><b>Next step:</b> ${o[4]}</p></details>`}).join('')}`:''}
+  ${p.terms.length?`<p class="lab" style="margin-top:14px">Words they may use</p><ul>${p.terms.map(t=>`<li><b>${esc(t.term)}:</b> ${esc(t.means)}</li>`).join('')}</ul>`:''}</div></div></div>`};
 function sheet(){
   const b=S.brief;if(!b)return'';const R=b.research,d=b.draft,li=b.li||{},p=li.person?{found:true,name:li.person.name,title:li.person.now[0]?.title||li.person.headline,about:'',url:li.person.url}:R.person;
   const c=li.company?{name:li.company.name,does:li.company.tagline||R.company.does,industry:li.company.industry,size:li.company.people?`about ${li.company.people.toLocaleString('en-GB')} people on LinkedIn`:R.company.size,hq:li.company.hq||R.company.hq}:R.company;
   const fit={good:'Looks like a fit',check:'Check the fit',poor:'Probably not a fit'}[d.fit.level];
   return `<div class="sheet"><div class="hd2"><div><h2>${esc([p.name||b.name,p.title].filter(Boolean).join(', ')||c.name)}</h2><p class="lead">${esc([c.name,c.does].filter(Boolean).join(': '))}</p></div>
   <div class="end"><button class="go" id="tocall">Open the script</button><button data-copy="plain">Copy cheat sheet</button></div></div>
-  ${b.warn?`<p class="note"><b>${b.warn.startsWith('Their profile lists')?'Check the company.':'Check this is the right person.'}</b> ${esc(b.warn)}</p>`:''}${!p.found&&b.name?`<p class="note"><b>I couldn’t confirm ${esc(b.name)} at this company.</b> The questions rest on the company and any text you pasted. Check their title before the call.</p>`:''}
+  ${b.warn?`<p class="note"><b>${/^(Their profile lists|The LinkedIn page)/.test(b.warn)?'Check the company.':'Check this is the right person.'}</b> ${esc(b.warn)}</p>`:''}${!p.found&&b.name&&!b.maybe?.length?`<p class="note"><b>I couldn’t confirm ${esc(b.name)} at this company.</b> The questions rest on the company and any text you pasted. Check their title before the call.</p>`:''}
   <p style="font-size:18px;color:var(--navy)">${esc(d.summary)}</p>
   <p><b>${fit}.</b> ${esc(d.fit.why)}</p>
+  ${b.maybe?.length?`<div class="note"><b>Is one of these ${esc(b.name)}?</b> I couldn’t confirm that any of them work at this company, so I used none of them.<ul class="pick">${b.maybe.map((m,i)=>`<li><span>${link(m.url,m.title)}</span><button data-maybe="${i}">Use this one</button></li>`).join('')}</ul></div>`:''}
+  ${planBox(d)}
   ${li.person?`<div class="two"><div><h3>Their career</h3>${d.background?`<p>${esc(d.background)}</p>`:''}<ul>${[...li.person.now,...li.person.past].slice(0,5).map(x=>`<li><b>${esc(x.title)}</b>, ${esc(x.company)} <span class="dim">${esc([x.from,x.to].filter(Boolean).join(' to '))}</span></li>`).join('')}</ul>${li.person.articles?.length?`<p style="margin-top:8px"><b>They wrote:</b> ${li.person.articles.map(a=>`${a.url?link(a.url,a.title):esc(a.title)} <span class="dim">${esc(a.where)}</span>`).join('; ')}</p>`:''}<p style="margin-top:8px">${link(li.person.url,'Open their LinkedIn')}</p></div>
   <div><h3>Worth mentioning</h3>${d.mentions?.length?`<ul>${d.mentions.map(m=>`<li>“${esc(m.say)}” ${m.url?link(m.url,m.date||'post'):''}</li>`).join('')}</ul>`:'<p>No recent work posts to bring up.</p>'}</div></div>`:''}
   <div class="two"><div><h3>${li.person?'News and hiring':'What’s public about them'}</h3>${p.about?`<p>${esc(p.about)} ${link(p.url,host(p.url))}</p>`:''}<ul>${R.facts.map(f=>`<li>${esc(f.text)}${f.date?` <span class="dim">${esc(f.date)}</span>`:''} ${f.url?link(f.url,host(f.url)):'<span class="dim">no source, check it</span>'}</li>`).join('')||'<li>Nothing extra found on the web.</li>'}</ul>
-   <p class="dim" style="margin-top:8px">${esc([c.industry,c.size,c.hq].filter(Boolean).join(' · '))}</p></div>
+   <p class="dim" style="margin-top:8px">${esc([c.industry,c.size,c.hq].filter(Boolean).join(' · '))}</p>${R.stack?.length?`<p style="margin-top:8px"><b>Technology they mention:</b> ${esc(R.stack.join(', '))}</p>`:''}${R.suppliers?.length?`<p><b>Suppliers they’ve named:</b> ${esc(R.suppliers.join(', '))}</p>`:''}${R.others?.length?`<p><b>Others there:</b> ${R.others.map(o=>`${o.url?link(o.url,o.name):esc(o.name)}, ${esc(o.title)}`).join('; ')}</p>`:''}</div>
   <div><h3>What might really be going on</h3><ul>${d.hypotheses.map(h=>`<li><b>${esc(h.text)}</b> ${esc(h.why)}</li>`).join('')}</ul><p class="dim">These are guesses to test, never to state.</p>
    ${d.dontAsk.length?`<h3 style="margin-top:16px">Don’t ask, it’s public</h3><ul>${d.dontAsk.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:''}</div></div>
   ${icpBox()}
@@ -146,18 +153,18 @@ function sheet(){
   ${R.unsure.length?`<details><summary>What I couldn’t confirm</summary><ul>${R.unsure.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></details>`:''}</div>`;
 }
 const pitchBox=()=>`<div class="block"><h3>What we do, in plain words</h3><p>Follows their role and industry. Edit it until you’d say it out loud.${S.brief?.draft.swapped?' The drafted version made a claim we can’t back up, so this is the standard one.':''}</p><textarea id="pitch" data-pitch rows="5">${esc(pitch())}</textarea>${S.pitch?'<button id="unpitch" style="margin-top:8px">Go back to the suggested version</button>':''}</div>`;
-const plain=()=>{const b=S.brief,d=b.draft,R=b.research;return[`${[b.li?.person?.name||R.person.name||b.name,b.li?.person?.now[0]?.title||R.person.title,b.li?.company?.name||R.company.name].filter(Boolean).join(', ')}`,d.summary,...(d.background?[d.background]:[]),...(d.mentions?.length?['','WORTH MENTIONING',...d.mentions.map(m=>`- ${m.say}`)]:[]),'','PUBLIC FACTS',...R.facts.map(f=>`- ${f.text}${f.url?` (${f.url})`:''}`),'','GUESSES TO TEST',...d.hypotheses.map(h=>`- ${h.text} ${h.why}`),'','QUESTIONS',...d.questions.map(q=>`- [${STEPNAME[q.step]}] ${q.q}`),'','WHAT WE DO',pitch()].join('\n')};
+const plain=()=>{const b=S.brief,d=b.draft,R=b.research;return[`${[b.li?.person?.name||R.person.name||b.name,b.li?.person?.now[0]?.title||R.person.title,b.li?.company?.name||R.company.name].filter(Boolean).join(', ')}`,d.summary,...(d.background?[d.background]:[]),...(d.mentions?.length?['','WORTH MENTIONING',...d.mentions.map(m=>`- ${m.say}`)]:[]),...(d.plan?.goal?['','PLAN',d.plan.goal,...d.plan.gaps.map(g=>`- Find out: ${CRIT[g.c-1]}. “${CRITQ[g.c]}”`),`- Next step: ${need().s}`,...d.plan.objections.map(x=>`- They may say “${OBJ[x.o-1][0]}” Answer: “${OBJ[x.o-1][5].startsWith('intro')?pitch():OBJ[x.o-1][3]}”`)]:[]),'','PUBLIC FACTS',...R.facts.map(f=>`- ${f.text}${f.url?` (${f.url})`:''}`),'','GUESSES TO TEST',...d.hypotheses.map(h=>`- ${h.text} ${h.why}`),'','QUESTIONS',...d.questions.map(q=>`- [${STEPNAME[q.step]}] ${q.q}`),'','WHAT WE DO',pitch()].join('\n')};
 function prep(){
   const c=S.ctx,s=S.src,t=(k,l,h)=>`<div><label class="f" for="c-${k}">${l}<small>${h}</small></label><input id="c-${k}" data-ctx="${k}" value="${esc(c[k])}"></div>`;
   const sel=(k,l,h,o)=>`<div><label class="f" for="c-${k}">${l}<small>${h}</small></label><select id="c-${k}" data-ctx="${k}">${opts(o,c[k])}</select></div>`;
   const map=(o,f)=>Object.fromEntries(Object.entries(o).map(([k,v])=>[k,f(v)]));
   const src=(k,l,h,p)=>`<div><label class="f" for="s-${k}">${l}<small>${h}</small></label><input id="s-${k}" data-src="${k}" value="${esc(s[k])}" placeholder="${p}" autocomplete="off"></div>`;
   
-  $('v-prep').innerHTML=`<h2>Who are you talking to?</h2><p class="lead">Pick someone from Pipedrive or paste their LinkedIn link. The page reads their profile, posts and company, checks the news, then fills in your call sheet.</p>
-  <div class="block" id="crm"><label class="f" for="crmq">Find in Pipedrive<small>A person or a company. Prepare several in a row, they queue up.</small></label><div class="find"><input id="crmq" type="search" value="${esc(crmQ)}" autocomplete="off"><button id="crmgo">Find</button></div><div id="crmres"></div></div>
-  <div class="two" style="margin-bottom:14px">${src('name','Their LinkedIn profile','No link? Type their name, and add the company','linkedin.com/in/their-name')}${src('url','Company LinkedIn or website','Optional if you pasted their profile','linkedin.com/company/their-company')}</div>
+  $('v-prep').innerHTML=`<h2>Who are you talking to?</h2><p class="lead">Type their name and the company website. The page finds them on LinkedIn, checks it’s the right person, reads their posts and the company’s news, then writes your plan, questions and answers.</p>
+  <div class="two" style="margin-bottom:14px">${src('name','Their name','First and last name, or their LinkedIn link','Jane Example')}${src('url','Company website','Or the company’s name or LinkedIn page','example.com')}</div>
   <details class="paste"${s.paste?' open':''}><summary>Add anything else you have: an email, a job ad, notes (optional)</summary><textarea id="s-paste" data-src="paste" rows="4" aria-label="Text about them">${esc(s.paste)}</textarea></details>
-  <div class="end block"><button class="go" id="research">${S.brief?'Update the call sheet':'Fill in my call sheet'}</button><button id="stop" hidden>Stop</button><p id="status" role="status"></p></div><ul id="prog" class="prog" hidden></ul>
+  <div class="end block"><button class="go" id="research">${S.brief?'Update the call sheet':'Prepare me for this call'}</button><button id="stop" hidden>Stop</button><p id="status" role="status"></p></div><ul id="prog" class="prog" hidden></ul>
+  <div class="block" id="crm"><label class="f" for="crmq">Or pick someone from Pipedrive<small>A person or a company. Prepare several in a row, they queue up.</small></label><div class="find"><input id="crmq" type="search" value="${esc(crmQ)}" autocomplete="off"><button id="crmgo">Find</button></div><div id="crmres"></div></div>
   <div id="callbox"></div>
   ${sheet()}${S.brief?'':`<div id="icpbox">${icpBox()}</div>`}${pitchBox()}
   <details class="block"${S.brief?'':' open'}><summary>Call details${S.brief?' (filled in from the research, change anything that’s wrong)':', if you’d rather fill them in by hand'}</summary>
@@ -168,7 +175,7 @@ function prep(){
   <div id="card">${roleCard()}</div>
   <div class="two"><div><h3>Before you dial in</h3>${ck('p',PREP)}</div><div><h3>Never on a call</h3><ul>${NEVER.map(x=>`<li>${x}</li>`).join('')}</ul><p style="margin-top:12px"><b>Aim of a ${S.len}-minute call:</b> ${AIM[S.len]}</p></div></div>
   <div class="end">${S.brief?'':'<button class="go" id="tocall">Open the script</button>'}<button id="new">Start a new call</button><button id="demo">Load a practice call</button>${window.claude?.hosted?'':'<button id="example">See a real example</button>'}</div>
-  <p class="dim" style="margin-top:14px">This page is internal, so don’t share your screen with it open. Calls and notes are saved privately to your account on this page, and only you can open them. <span class="sync"></span>. LinkedIn is read through your MONID connector, for about one US cent or less per person. The web search uses only names, titles and links. Your own notes go to Claude to write the questions, but not into any search.</p>`;
+  <p class="dim" style="margin-top:14px">This page is internal, so don’t share your screen with it open. Calls and notes are saved privately to your account on this page, and only you can open them. <span class="sync"></span>. LinkedIn is found and read through MONID, for about one US cent a person. Searches use only names, titles, companies and links. Your own notes go to Claude to write the questions, but not into any search.</p>`;
   crmShow();stat();callList();syncNote();
 }
 const HOSTED=!!window.claude?.hosted,NOAI=HOSTED?'Research isn’t switched on yet. The AI key still needs adding.':'This works when the page is open in Claude.';
@@ -178,7 +185,7 @@ function crmShow(){const e=$('crmres');if(!e)return;
   e.innerHTML=crmMsg?`<p class="dim" style="margin-top:8px">${esc(crmMsg)}</p>`:crmR?`<ul class="pick">${crmR.map((p,i)=>{const c=CALLS.find(x=>x.crm?.person===p.id);return`<li><span><b>${esc(p.name)}</b><br>${esc([p.title,p.org].filter(Boolean).join(', '))}${p.li?'':' <span class="dim">No LinkedIn link saved</span>'}</span>${c?`<button data-open="${esc(c.id)}">Open</button>`:`<button class="go" data-pick="${i}">Prepare</button>`}</li>`}).join('')}</ul>`:''}
 async function crmSearch(){const q=$('crmq').value.trim();crmQ=q;crmR=null;
   if(q.length<2)crmMsg='Type at least two letters.';else if(!mcp)crmMsg='Pipedrive works when this page is open in Claude.';
-  else{crmMsg='Searching…';crmShow();try{const r=await crmFind(mcp,q);if(crmQ!==q)return;crmR=r;crmMsg=r.length?'':'Nobody found. Try the company name, or paste their LinkedIn link below.'}
+  else{crmMsg='Searching…';crmShow();try{const r=await crmFind(mcp,q);if(crmQ!==q)return;crmR=r;crmMsg=r.length?'':'Nobody found. Try the company name, or type their name and website above.'}
     catch(e){if(crmQ!==q)return;crmMsg={server_not_connected:HOSTED?'Pipedrive isn’t set up on this site yet.':'Pipedrive isn’t connected. Connect it in your Claude settings.',needs_reauth:'Reconnect Pipedrive in your Claude settings.',not_in_manifest:'Pipedrive wasn’t allowed on this page. Reload and allow it.',approval_required:'Pipedrive needs your approval. Press Find again and allow it.'}[e?.code]||'Pipedrive didn’t answer. Try again.'}}
   crmShow()}
 async function crmPick(p,b){b.disabled=true;const c=fresh();c.len=S.len;c.crm={person:p.id,org:p.org};c.src.name=p.li||p.name;c.ctx.contact=p.name.split(' ')[0];c.ctx.company=p.org;
@@ -196,12 +203,14 @@ function stat(msg){callList();const e=$('status');if(!e)return;const mine=job?.T
   $('research').disabled=mine||line>=0;$('stop').hidden=!(mine||line>=0);
   const P=(mine?job.steps:S.err?S.lastSteps:null)||[];$('prog').hidden=!P.length;$('prog').innerHTML=P.map(s=>`<li class="${s.state}">${esc(s.t)}<span>${{wait:'',run:'reading…',ok:'done',bad:esc(s.why||'skipped')}[s.state]}</span></li>`).join('');
   e.textContent=mine?`Usually one to three minutes. You can leave this open and work on another call. ${mm(Math.floor((Date.now()-job.at)/1000))}`:line>=0?`In line, ${line+1} ahead of it.`:msg!==undefined?msg:S.err||S.note||(sample?'':NOAI+' You can fill in the details by hand.')}
-const parts=T=>{const A=[classify(T.src.name),classify(T.src.url)].filter(Boolean),get=t=>A.find(x=>x.type===t);return{P:get('person'),K:get('company'),W:get('site'),N:get('name'),bad:get('badlink')}};
-const keyOf=p=>[p.P?.id||p.N?.id,p.K?.id||p.W?.id].filter(Boolean).join('|');
+// P profile, K company page, W website, N person's name, C company's name. The two boxes can be filled in either way round.
+const parts=T=>{const a=classify(T.src.name),b=classify(T.src.url),A=[a,b].filter(Boolean),get=t=>A.find(x=>x.type===t),P=get('person'),nm=x=>x?.type==='name'?x:null;
+  const N=P?null:nm(a)||(a&&nm(b)),org=T.crm?.org;return{P,K:get('company'),W:get('site'),N,C:nm(b)&&nm(b)!==N?nm(b):org?{type:'name',name:org,id:org.toLowerCase()}:null,bad:get('badlink')}};
+const keyOf=p=>[p.P?.id||p.N?.id,p.K?.id||p.W?.id||p.C?.id].filter(Boolean).join('|');
 // Puts a call in line. Returns a reason if it can't be prepared.
 function begin(T){if(!sample)return NOAI;const p=parts(T);
   if(p.bad)return'That LinkedIn link isn’t a profile or company page. Open the profile and copy the address, for example linkedin.com/in/their-name.';
-  if(!p.P&&!p.K&&!p.W)return p.N?'I need more than a name. Paste their LinkedIn link, or add the company’s LinkedIn page or website.':'Paste their LinkedIn profile, or add the company’s LinkedIn page or website.';
+  if(!p.P&&!p.K&&!p.W&&!p.C)return p.N?'Add the company’s website too, so I find the right person.':'Type their name and the company’s website.';
   if(job?.T===T||queue.includes(T))return'';T.err='';T.note='';queue.push(T);nextUp();return''}
 async function nextUp(){if(job||!queue.length)return;const T=queue.shift();try{await run(T)}finally{job=null;stat();nextUp()}}
 function research(){
@@ -210,24 +219,32 @@ function research(){
   const why=begin(S);stat(why||undefined);if(why)$('s-name').focus()}
 const limit=(p,ms)=>{let t;return Promise.race([p,new Promise((_,j)=>t=setTimeout(()=>j({code:'server_unavailable'}),ms))]).finally(()=>clearTimeout(t))};
 async function run(T){
-  const {P,K,W,N}=parts(T),key=keyOf(parts(T)),me=job={T,ctl:new AbortController(),at:Date.now(),steps:[]},sig=me.ctl.signal;
+  const {P,K,W,N,C:CN}=parts(T),key=keyOf(parts(T)),me=job={T,ctl:new AbortController(),at:Date.now(),steps:[]},sig=me.ctl.signal;
   const step=(t,on)=>{const s={t,state:'wait'};if(on)me.steps.push(s);return s};
-  const sP=step('LinkedIn profile',P),sQ=step('Their recent posts',P),sK=step('Company page',P||K),sL=step('Company posts',P||K),sW=step('News and hiring',true),sD=step('Writing your call sheet',true);
+  const sP=step(P?'LinkedIn profile':'Finding them on LinkedIn',P||N),sQ=step('Their recent posts',P||N),sK=step('Company page',true),sL=step('Company posts',true),sW=step('News and hiring',true),sD=step('Writing your call sheet',true);
   const stopped=new Promise((_,j)=>sig.addEventListener('abort',()=>j({code:'cancelled'})));stopped.catch(()=>{});
   const go=async(s,f)=>{s.state='run';stat();try{const r=await Promise.race([f(),stopped]);s.state='ok';stat();return r}catch(e){if(sig.aborted)throw{code:'cancelled'};s.state='bad';s.why=WHYNOT[e?.code]||'couldn’t read it';stat();return null}};
   const need=()=>{if(!mcp)throw{code:'server_not_connected'}};
   const clock=setInterval(()=>job===me&&stat(),1000);stat();let msg='',stopCode='';
   try{
     const li={person:null,posts:[],company:null,companyPosts:[]};
-    const posts=P?go(sQ,()=>{need();return limit(getPosts(mcp,P.url,sig),75e3)}):null;posts?.catch(()=>{});
-    if(P)li.person=await go(sP,()=>{need();return limit(getPerson(mcp,P.url,sig),75e3)});
-    const now=li.person?.now||[],h=(li.person?.headline||'').toLowerCase(),main=now.findIndex(x=>x.company&&h.includes(x.company.toLowerCase()));if(main>0)now.unshift(now.splice(main,1)[0]);
-    const cu=K?.url||now.find(x=>x.companyUrl)?.companyUrl;
     const search=(site,company,name,title)=>go(sW,()=>{if(!canSearch)throw{code:'web_search_unavailable'};return sample.json(researchPrompt({site,company,name,hint:title}),{webSearch:true,signal:sig,cache:T.brief?false:{gcTime:36e5}})});
-    let webP=!K&&now[0]?.company?search(W?.url||'',now[0].company,li.person.name,now[0].title):null;webP?.catch(()=>{});
-    if(cu)li.company=await go(sK,()=>{need();return limit(getCompany(mcp,cu,sig),75e3)});else{sK.state='bad';sK.why=li.person?'no company on their profile':'needs their profile'}
+    const readPosts=url=>{const p=go(sQ,()=>{need();return limit(getPosts(mcp,url,sig),75e3)});p.catch(()=>{});return p};
+    // The web search is the slowest part, so it starts straight away when a website or company name was typed.
+    let posts=P?readPosts(P.url):null,webP=!P&&!K&&(W||CN)?search(W?.url||'',CN?.name||'',N?.name||'',''):null,found=null;webP?.catch(()=>{});
+    if(P)li.person=await go(sP,()=>{need();return limit(getPerson(mcp,P.url,sig),75e3)});
+    else if(N){
+      if(K)li.company=await go(sK,()=>{need();return limit(getCompany(mcp,K.url,sig),75e3)});
+      const want={host:W?hostOf(W.url):hostOf(li.company?.website),name:li.company?.name||CN?.name||''};
+      if(want.host||want.name)found=await go(sP,()=>{need();return limit(findPerson(mcp,N.name,want,sig),12e4)});
+      if(found?.person){li.person=found.person;posts=readPosts(found.person.url)}
+      else{if(sP.state!=='bad'){sP.state='bad';sP.why=found?.maybe.length?'couldn’t confirm which one':'no profile found'}sQ.state='bad';sQ.why='needs their profile';stat()}}
+    const now=li.person?.now||[],h=(li.person?.headline||'').toLowerCase(),main=found?.person?0:now.findIndex(x=>x.company&&h.includes(x.company.toLowerCase()));if(main>0)now.unshift(now.splice(main,1)[0]);
+    const cu=K?.url||(found?.person?now[0]?.companyUrl:now.find(x=>x.companyUrl)?.companyUrl);
+    if(!webP)webP=!K&&now[0]?.company?search(W?.url||'',now[0].company,li.person.name,now[0].title):null;webP?.catch(()=>{});
+    if(li.company);else if(cu)li.company=await go(sK,()=>{need();return limit(getCompany(mcp,cu,sig),75e3)});else if(!P&&(W||CN))li.company=await go(sK,()=>{need();return limit(findCompany(mcp,{host:W?hostOf(W.url):'',name:CN?.name||''},sig),9e4)});else{sK.state='bad';sK.why=li.person?'no company on their profile':'needs their profile'}
     const cposts=li.company?.slug?go(sL,()=>limit(getCompanyPosts(mcp,li.company.slug,sig),75e3)):(sL.state='bad',sL.why='needs the company page',null);cposts?.catch(()=>{});
-    const name=li.person?.name||N?.name||'',title=now[0]?.title||'',company=li.company?.name||now[0]?.company||'',site=W?.url||li.company?.website||'';
+    const name=li.person?.name||N?.name||'',title=now[0]?.title||'',company=li.company?.name||now[0]?.company||CN?.name||'',site=W?.url||li.company?.website||'';
     if(!company&&!site)throw{code:'nothing_found'};
     let R=cleanResearch({});
     const web=await(webP||search(site,company,name,title));
@@ -245,10 +262,13 @@ async function run(T){
     if(li.person&&K&&li.company&&!now.some(x=>same(x.company,li.company.name)))warn=`Their profile doesn’t show a current job at ${li.company.name}. ${now[0]?`It shows ${now[0].title} at ${now[0].company}.`:'It shows no current job.'}`;
     else if(li.person&&T.crm?.org&&now.length&&!now.some(x=>same(x.company,T.crm.org)))warn=`Pipedrive has them at ${T.crm.org}, but their LinkedIn shows ${now[0].title} at ${now[0].company}. They may have moved.`;
     else if(li.person&&!K&&now.length>1)warn=`Their profile lists ${now.length} current jobs. I used ${company}. For another one, paste that company’s link too.`;
-    const x=T.ctx;T.brief={key,name,src:{...T.src},at:Date.now(),research:R,draft:D,warn,li:hasLi?{person:li.person&&{name:li.person.name,headline:li.person.headline,url:li.person.url,articles:li.person.articles,now:li.person.now.map(({title,company,from,to})=>({title,company,from,to})),past:li.person.past.map(({title,company,from,to})=>({title,company,from,to}))},company:li.company&&{...li.company,about:''}}:null};T.pitch='';
+    else if(found?.twins)warn=`LinkedIn shows more than one ${name} linked to ${company}. I used the ${now[0]?.title||'first one'}.`;
+    else if(W&&li.company?.website&&hostOf(li.company.website)!==hostOf(W.url)&&!P)warn=`The LinkedIn page I used, ${li.company.name}, gives its website as ${hostOf(li.company.website)}, and you typed ${hostOf(W.url)}. Check it’s the same company.`;
+    const x=T.ctx;T.brief={key,name,maybe:found?.person?[]:found?.maybe||[],src:{...T.src},at:Date.now(),research:R,draft:D,warn,li:hasLi?{person:li.person&&{name:li.person.name,headline:li.person.headline,url:li.person.url,articles:li.person.articles,now:li.person.now.map(({title,company,from,to})=>({title,company,from,to})),past:li.person.past.map(({title,company,from,to})=>({title,company,from,to}))},company:li.company&&{...li.company,about:''}}:null};T.pitch='';
     Object.assign(x,{company:company||R.company.name||W?.id||x.company,contact:li.person?.first||name.split(/\s+/)[0]||x.contact,role:D.role||x.role,need:D.need!=='unsure'?D.need:x.need,region:D.region||x.region,industry:D.industry||x.industry,group:groupFor(li.company?.people||0,/bank/i.test(`${li.company?.name} ${li.company?.industry}`)?'bank':D.industry||x.industry,D.group)||x.group,bank:D.regulated||D.industry==='bank'||x.bank,init:D.init||x.init,trigger:D.trigger||x.trigger});
     for(const k in T.asked)if(k.includes('-x'))delete T.asked[k];
-  }catch(e){stopCode=String(e?.code||'');if(sD.state==='run'){sD.state='bad';sD.why='stopped'}msg=e?.code==='nothing_found'?'I couldn’t read enough to work with. Check the link, or add the company’s LinkedIn page or website.':FAIL[e?.code]||'Something went wrong. Try again.'}
+    if(D.hypotheses.length)T.done.p1=true;if(R.facts.length>2)T.done.p2=true;
+  }catch(e){stopCode=String(e?.code||'');if(sD.state==='run'){sD.state='bad';sD.why='stopped'}msg=e?.code==='nothing_found'?'I couldn’t read enough to work with. Check the name and website, or paste their LinkedIn link.':FAIL[e?.code]||'Something went wrong. Try again.'}
   clearInterval(clock);const kept=me.steps.filter(s=>s.state==='bad'&&s!==sD);
   T.err=msg;T.note=msg||!kept.length?'':`Done, but without: ${kept.filter((s,i)=>!/^needs/.test(s.why)&&kept.findIndex(z=>z.why===s.why)===i).map(s=>`${s.t.toLowerCase()} (${s.why})`).join(', ')}.`;T.lastSteps=msg?me.steps.filter(s=>s.state!=='wait'):null;job=null;
   // These won't clear by themselves, so don't burn through the rest of the line.
@@ -263,7 +283,7 @@ const email=()=>{const c=S.ctx;return[`Subject: Recap of our call${c.company?`: 
   has('Next step','next')||'Next step: add who does what, and the date','','Please correct anything I’ve misunderstood.','','Best regards,'].filter(x=>x!==null).join('\n')};
 const pipe=()=>{const c=S.ctx,o=(l,k)=>`${l}: ${n(k)||'UNKNOWN'}`,t=CRIT.map((x,i)=>`${i+1}. ${x}: ${S.score[i]??'not scored'}`);
   return[`Account: ${c.company||'UNKNOWN'}`,`Contact: ${[c.contact,role()?.[0]].filter(Boolean).join(', ')||'UNKNOWN'}`,`ICP group: ${S.ctx.group?ICP[S.ctx.group].n:'UNKNOWN'}`,`Likely service: ${need().n}`,`Trigger: ${c.trigger||'UNKNOWN'}`,o('Attendees','attend'),o('Their goal for the call','goal'),o('Priority and sponsor','priority'),'',
-  o('PROBLEM (their words)','problem'),o('ROOT CAUSE','cause'),`OUR HYPOTHESIS (unconfirmed): ${c.hypo||'none written'}`,o('IMPACT','impact'),o('SUCCESS MEASURE','success'),o('CRITICAL EVENT','date'),'',o('OWNERSHIP','people'),o('CLIENT KEEPS','owns'),o('FUNDING, RANGE, MODEL','money'),o('SUPPLIER ROUTE','route'),o('DECISION PROCESS','process'),o('ALTERNATIVES','comp'),o('TECHNICAL NOTES','tech'),o('TO VALIDATE','unknown'),'',o('NEXT STEP','next'),'','ICP CHECK',...ICPFIT.map(([k,t])=>`${t}: ${S.done['i-'+k]?'yes, confirmed on the call':S.brief?.draft.icp?.[k]?'likely, '+S.brief.draft.icp[k]:'UNKNOWN'}`),'','SCORECARD (0 unknown, 1 stated, 2 verified)',...t].join('\n')};
+  o('PROBLEM (their words)','problem'),o('ROOT CAUSE','cause'),`OUR HYPOTHESIS (unconfirmed): ${c.hypo||S.brief?.draft.hypotheses[0]?.text||'none written'}`,o('IMPACT','impact'),o('SUCCESS MEASURE','success'),o('CRITICAL EVENT','date'),'',o('OWNERSHIP','people'),o('CLIENT KEEPS','owns'),o('FUNDING, RANGE, MODEL','money'),o('SUPPLIER ROUTE','route'),o('DECISION PROCESS','process'),o('ALTERNATIVES','comp'),o('TECHNICAL NOTES','tech'),o('TO VALIDATE','unknown'),'',o('NEXT STEP','next'),'','ICP CHECK',...ICPFIT.map(([k,t])=>`${t}: ${S.done['i-'+k]?'yes, confirmed on the call':S.brief?.draft.icp?.[k]?'likely, '+S.brief.draft.icp[k]:'UNKNOWN'}`),'','SCORECARD (0 unknown, 1 stated, 2 verified)',...t].join('\n')};
 const at=(ids,v)=>ids.filter(i=>(S.score[i-1]??0)<v);
 const GATES=[['Create the deal',()=>at([1,2,3,7],1),'A dated funding decision can stand in for number 3.'],['Start scoping',()=>at([1,2,3,4],1),'Also needs a Delivery or Recruitment owner for number 10.'],['Send a proposal',()=>[...new Set([...at([1,2,3,5,6,10],2),...at([4,7,8,11],1)])].sort((a,b)=>a-b),'Delivery, Recruitment and Finance must all confirm first.'],['Commit it in the forecast',()=>[...new Set([...at([1,2,3,4,5,6,7,8,9,10,11],1),...at([3,5,6,8,10],2)])].sort((a,b)=>a-b),'Reviewed by your sales lead.']];
 const gates=()=>GATES.map(([t,f,h])=>{const x=f();return`<div class="fld gate"><b>${t}<span class="${x.length?'':'ok'}">${x.length?'Not yet':'Ready'}</span></b>${x.length?`Raise ${x.length>1?'numbers':'number'} ${x.join(', ')}. `:''}${h}</div>`}).join('');
@@ -286,7 +306,8 @@ function why(){
 }
 function objs(){
   const f=$('find').value.toLowerCase().split(/\s+/).filter(Boolean);
-  const r=OBJ.filter(o=>f.every(w=>o.join(' ').toLowerCase().includes(w))).map(o=>o[5].startsWith('intro')?[o[0],o[1],o[2],esc(pitch()),o[4],o[5]]:o);
+  const due=(S.brief?.draft.plan?.objections||[]).map(x=>OBJ[x.o-1]);
+  const r=[...due,...OBJ.filter(o=>!due.includes(o))].filter(o=>f.every(w=>o.join(' ').toLowerCase().includes(w))).map(o=>o[5].startsWith('intro')?[o[0],o[1],o[2],esc(pitch()),o[4],o[5]]:o);
   $('objs').innerHTML=r.map((o,i)=>`<details${f.length&&i<2?' open':''}><summary>“${o[0]}”</summary>${o[2]?`<p class="lab">Ask</p><p class="big">“${o[2]}”</p>`:''}<p class="lab">Then say</p><p class="big">“${o[3]}”</p><p class="lab">Next step</p><p>${o[4]}</p></details>`).join('')||'<p style="margin-top:14px">Nothing matches. Ask: “Can you tell me more about what’s behind that?”</p>';
 }
 const DRAW={prep,call,wrapup:wrap,why};
@@ -326,6 +347,7 @@ document.addEventListener('click',async e=>{
   else if(b.id==='listall'){listAll=true;callList()}
   else if(b.id==='unpitch'){S.pitch='';save();prep()}
   else if(d.rm){const q=S.brief.draft.questions,x=q.splice(+d.rm,1)[0],i=+d.rm;save();prep();toast('Question removed',()=>{q.splice(i,0,x);save();prep()})}
+  else if(d.maybe){S.src.name=S.brief.maybe[+d.maybe].url;save();$('s-name').value=S.src.name;const why=begin(S);stat(why||undefined);scrollTo(0,0)}
   else if(d.open){const x=CALLS.find(c=>c.id===d.open);if(x)openCall(x)}
   else if(d.del){const x=CALLS.find(c=>c.id===d.del);if(!x)return;const i=queue.indexOf(x);if(i>=0)queue.splice(i,1);if(job?.T===x)job.ctl.abort();const was=x===S;dropCall(x);if(was){S=fresh();save();strip();show()}else callList();crmShow();toast('Call removed',()=>{save(x);if(was)openCall(x);else callList()})}
   else if(b.id==='shut')drawer(false);

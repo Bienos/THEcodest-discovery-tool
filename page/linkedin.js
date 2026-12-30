@@ -1,4 +1,4 @@
-// Reads LinkedIn through the viewer's MONID connector. Only the links the person pasted are looked up; profiles are never guessed from a name.
+// Reads LinkedIn through MONID. A profile found by name is used only after it's opened and shows a current job at the company that was typed.
 const MONID='MONID', seen=new Map();
 function classify(v){v=String(v||'').trim();if(!v)return null;
   const p=v.match(/linkedin\.com\/in\/([^/?#\s]+)/i),c=v.match(/linkedin\.com\/(?:company|school|showcase)\/([^/?#\s]+)/i);
@@ -34,4 +34,35 @@ async function getCompany(mcp,url,signal){const o=await monid(mcp,'anyapi','/lin
 async function getCompanyPosts(mcp,slug,signal){if(!/^[a-z0-9][a-z0-9-]{0,99}$/i.test(slug))throw{code:'not_found'};
   const o=await monid(mcp,'litescrape','/linkedin/company-posts',{queryParams:{company:slug,limit:8}},.01,signal);
   return(o?.posts||[]).filter(p=>!p.reposted).map(p=>({text:cut(p.text||'',450),at:Date.parse(p.published_at)||0,url:okUrl(p.url)})).filter(p=>p.text&&recent(p.at)).sort((a,b)=>b.at-a.at).slice(0,6).map(p=>({...p,date:when(p.at)}))}
+// Finding people and companies by name or website
+const words=s=>String(s||'').toLowerCase().replace(/ł/g,'l').replace(/ø/g,'o').replace(/æ/g,'ae').replace(/ß/g,'ss').normalize('NFD').replace(/[\u0300-\u036f]/g,'').split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+const squash=s=>words(s).join('');
+const brandOf=h=>{const l=String(h||'').toLowerCase().replace(/^www\./,'').split('.');return l.length>2&&/^(co|com|org|net|ac|gov|edu)$/.test(l.at(-2))?l.at(-3):l.at(-2)||''};
+const hostOf=u=>siteOf(String(u||''))?.hostname.replace(/^www\./,'')||'';
+// Whole words only, so "ing" never matches "consulting".
+const isCompany=(name,want)=>{const w=words(name),a=w.join('');if(!a)return false;return[[squash(brandOf(want.host))],want.name?words(want.name):[]].some(b=>{const j=b.join('');return j.length>1&&(a===j||b.every(x=>w.includes(x))||(Math.min(a.length,j.length)>4&&(a.startsWith(j)||j.startsWith(a))))})};
+const isPerson=(full,typed)=>{const f=words(full),t=words(typed);return t.length>1&&t.filter(x=>x.length>1).every((x,i)=>f.includes(x)||(!i&&x.length>2&&f.some(y=>y.length>2&&(y.startsWith(x)||x.startsWith(y)))))};
+async function google(mcp,kind,q,signal){const o=await monid(mcp,'anyapi','/google.search',{body:{query:`site:linkedin.com/${kind} ${q.replace(/[():]/g,' ').slice(0,150)}`,requireDirectLinks:true,max_cost_usd:.003}},.005,signal),ids=new Set();
+  return(o?.data?.results||[]).map(r=>({at:classify(r.link),title:tidy(r.title,120),text:tidy(r.snippet,300)})).filter(r=>r.at?.type===(kind==='in'?'person':'company')&&!ids.has(r.at.id)&&ids.add(r.at.id))}
+// want: {host, name} of the company. Returns the confirmed person, or the profiles it couldn't confirm.
+async function findPerson(mcp,name,want,signal){
+  const who=name.replace(/"/g,' ').trim(),firm=want.name||brandOf(want.host);let hits=(await google(mcp,'in',`"${who}" ${firm}`,signal)).filter(r=>isPerson(r.title,who));
+  if(!hits.length)hits=(await google(mcp,'in',`${words(who).join(' ')} ${firm}`,signal)).filter(r=>isPerson(r.title,who));
+  const near=r=>isCompany(r.title.split(/ [–\u2014|-] /).slice(1).join(' '),want)||isCompany(r.text,want),L=[...hits.filter(near),...hits.filter(r=>!near(r))],maybe=[];
+  for(const r of L.slice(0,3)){
+    const p=await getPerson(mcp,r.at.url,signal).catch(e=>{if(signal?.aborted||['no_credit','server_not_connected','needs_reauth'].includes(e?.code))throw e;return null});
+    if(!p){maybe.push({url:r.at.url,title:r.title});continue}
+    let i=isPerson(p.name,who)?p.now.findIndex(x=>isCompany(x.company,want)):-1;
+    // Some companies trade under another name than their website, so compare the website on their page.
+    if(i<0&&want.host&&isPerson(p.name,who))for(const[k,x]of p.now.slice(0,2).entries())if(x.companyUrl){const c=await getCompany(mcp,x.companyUrl,signal).catch(()=>null);if(c&&hostOf(c.website)===want.host.replace(/^www\./,'')){i=k;break}}
+    if(i>=0){p.now.unshift(p.now.splice(i,1)[0]);return{person:p,twins:hits.filter(near).length>1,maybe:[]}}
+    maybe.push({url:p.url,title:[p.name,p.now[0]?`${p.now[0].title}, ${p.now[0].company}`:p.headline].filter(Boolean).join(': ')+(p.past.some(x=>isCompany(x.company,want))?' (used to work there)':'')})}
+  return{person:null,maybe}}
+async function findCompany(mcp,want,signal){
+  const brand=squash(want.name)||squash(brandOf(want.host)),tried=new Set();
+  const test=async url=>{if(tried.has(url))return null;tried.add(url);const c=await getCompany(mcp,url,signal).catch(e=>{if(signal?.aborted||['no_credit','server_not_connected','needs_reauth'].includes(e?.code))throw e;return null});
+    if(!c)return null;const h=hostOf(c.website);return(want.host?h&&brandOf(h)===brandOf(want.host):isCompany(c.name,want))?c:null};
+  let c=/^[a-z0-9]{2,60}$/.test(brand)?await test(`https://www.linkedin.com/company/${brand}`):null;if(c)return c;
+  for(const r of(await google(mcp,'company',want.host||want.name,signal)).sort((a,b)=>isCompany(b.title,want)-isCompany(a.title,want)).slice(0,3))if(c=await test(r.at.url))return c;
+  throw{code:'not_found'}}
 const WHYNOT={no_credit:'MONID is out of credit',not_found:'not found, or private',server_not_connected:'the MONID connector isn’t connected',needs_reauth:'reconnect MONID in your Claude settings',not_in_manifest:'MONID wasn’t allowed',approval_required:'MONID wasn’t allowed',blocked_by_policy:'MONID isn’t available here',server_unavailable:'MONID didn’t answer',rate_limited:'too many lookups, wait a little',not_granted:'Claude wasn’t allowed',web_search_unavailable:'web search isn’t available'};

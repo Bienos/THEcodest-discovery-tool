@@ -2,7 +2,7 @@
 
 Internal to The Codest. **Keep this repository private:** it contains list rates, the sales method and our ICP.
 
-A page that prepares and runs discovery calls. Pick someone from Pipedrive or paste their LinkedIn link, and it fills in a call sheet: who they are, what to ask, what to say about us. During the call it shows the script, a timer, notes and objection answers. Afterwards it writes the recap email and a Pipedrive note.
+A page that prepares and runs discovery calls. Type a person's name and their company's website, and it finds them on LinkedIn, researches both, and fills in a call sheet: who they are, a plan for the call, what to ask, likely objections, and what to say about us. A profile is used only when it shows a current job at that company. Otherwise the page lists possible matches for you to pick from. During the call it shows the script, a timer, notes and objection answers. Afterwards it writes the recap email and a Pipedrive note.
 
 Live page: https://claude.ai/artifact/J71EMrZ2w87yfkTedXBWnq (private to its owner until shared)
 
@@ -49,7 +49,7 @@ The files in `page/` are the same in both.
 | `CODE_NAME` | One per person who can log in, such as `CODE_PAT`. 12 or more characters, and Render can generate it. Delete it to log that person out everywhere |
 | `ACCESS_CODES` | The same in one setting, as `name:code, name:code` |
 | `ANTHROPIC_API_KEY` | From the Claude Console. Pays for research and writing. Without it the script and notes work, but nothing is researched |
-| `MONID_API_KEY` | Optional. From app.monid.ai. Reads LinkedIn, about $0.006 a person |
+| `MONID_API_KEY` | Optional. From app.monid.ai. Finds and reads LinkedIn, about $0.01 a person |
 | `PIPEDRIVE_API_TOKEN` | Optional. Everyone who logs in can search what this token's owner can see, so use an account with limited access |
 | `SESSION_SECRET` | 12 or more characters. Keeps people logged in and is never typed on the site. Render makes this one |
 | `DATABASE_URL` | Optional Postgres. Without it, calls stay in the browser |
