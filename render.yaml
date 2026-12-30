@@ -1,0 +1,36 @@
+# Everything Render needs to run the call sheet. Secrets are typed into Render, never into this file.
+services:
+  - type: web
+    name: discovery-call-sheet
+    runtime: node
+    region: frankfurt
+    plan: 0.5c-512mb
+    buildCommand: npm ci --omit=dev
+    startCommand: npm start
+    healthCheckPath: /healthz
+    autoDeployTrigger: 'off' # A person decides when a new version goes live
+    maxShutdownDelaySeconds: 240 # Lets a call sheet that is being written finish
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NODE_VERSION
+        value: '22'
+      - key: SESSION_SECRET
+        generateValue: true
+      - key: DATABASE_URL
+        fromDatabase:
+          name: discovery-call-sheet-db
+          property: connectionString
+      - key: ACCESS_CODES # name:code, name:code (16 characters or more each)
+        sync: false
+      - key: ANTHROPIC_API_KEY
+        sync: false
+      - key: MONID_API_KEY
+        sync: false
+      - key: PIPEDRIVE_API_TOKEN
+        sync: false
+databases:
+  - name: discovery-call-sheet-db
+    region: frankfurt
+    plan: 0.1c-256mb
+    ipAllowList: [] # Reachable only from the web service

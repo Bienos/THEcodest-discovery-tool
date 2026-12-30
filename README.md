@@ -17,7 +17,9 @@ Live page: https://claude.ai/artifact/J71EMrZ2w87yfkTedXBWnq (private to its own
 | `page/brief.js` | Research and drafting instructions, the pitch, claims it must not make |
 | `page/linkedin.js` | LinkedIn lookups through MONID |
 | `page/crm.js` | Pipedrive search, read-only |
-| `tests/` | Browser tests with fictional data |
+| `server/` | The website version: login, keys, saved calls. Not used inside Claude |
+| `render.yaml` | Hosting set-up for Render |
+| `tests/` | Browser and server tests with fictional data |
 
 ## Copied content to keep up to date
 
@@ -32,14 +34,37 @@ These are copies. When the source changes, update the page by hand.
 
 Still to confirm: the official 60-second introduction, whether the rate card is the client's price, and where scale-up ends and enterprise begins (the page uses 1,000 people).
 
-## What it needs to run
+## Two ways to run it
 
-There is no server and there are no keys in the code. The page runs inside Claude and uses the viewer's own access:
+The files in `page/` are the same in both.
 
-- **Claude**, with web search, to research and write. Counts towards the viewer's plan.
-- **MONID connector**, to read LinkedIn. About $0.006 a person. Each lookup is capped at two cents or less.
-- **Pipedrive connector**, to find people. It never writes to Pipedrive.
-- **Page database**, for saved calls. Each person's calls are private to them.
+**Inside Claude.** No server and no keys. It uses the viewer's own Claude plan, MONID connector and Pipedrive connector (read-only), and saves calls privately to each person.
+
+**As a website.** `server/` holds the keys, asks people to log in, and keeps each person's calls apart. Keys never reach the browser.
+
+### Settings for the website
+
+| Setting | What it is |
+| --- | --- |
+| `ACCESS_CODES` | Who can log in, as `name:code, name:code`. Each code needs 16 or more characters. Remove a person here to log them out everywhere |
+| `ANTHROPIC_API_KEY` | From the Claude Console. Pays for research and writing |
+| `MONID_API_KEY` | From app.monid.ai. Reads LinkedIn, about $0.006 a person |
+| `PIPEDRIVE_API_TOKEN` | Optional. Everyone who logs in can search what this token's owner can see, so use an account with limited access |
+| `SESSION_SECRET` | 32 or more random characters. Render makes this one |
+| `DATABASE_URL` | Optional Postgres. Without it, calls stay in the browser |
+| `DAILY_AI_CALLS` | Optional. AI calls per person per day, 100 by default. A call sheet uses 2. `0` means no limit |
+| `MODEL` | Optional. `claude-opus-5-6` by default |
+
+### Putting it live on Render
+
+1. In Render, choose **New**, then **Blueprint**, and pick this repository.
+2. Type the settings it asks for. Never put them in a file here.
+3. Check the prices it shows, then approve.
+4. Open the address, log in, and prepare one call before sharing it.
+
+Later versions don't go live by themselves. Press **Manual Deploy** in Render when the tests have passed. To go back, use **Rollback** on the previous deploy.
+
+The website stores prospects' details and your notes in the database. Agree who may use it and how long calls are kept before the team starts.
 
 ## Changing it
 
@@ -50,7 +75,9 @@ npm test
 
 Tests start their own local server and take a few seconds. If a browser is missing, run `npx playwright install chromium` once.
 
-Merging here does not update the live page. After the tests pass, ask Claude to publish the changed files in `page/` to the live page above. Keep its declared access as it is: web search, MONID (`monid_run`, `monid_get_run`), Pipedrive (`searchPersons`, `searchOrganization`, `getPersons`, `getOrganization`), the database and the user id.
+To include saving in the server test, set `TEST_DATABASE_URL` to an empty Postgres database.
+
+Merging here does not update the page inside Claude. After the tests pass, ask Claude to publish the changed files in `page/` to the live page above. Keep its declared access as it is: web search, MONID (`monid_run`, `monid_get_run`), Pipedrive (`searchPersons`, `searchOrganization`, `getPersons`, `getOrganization`), the database and the user id.
 
 ## Rules
 

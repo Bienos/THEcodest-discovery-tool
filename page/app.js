@@ -167,7 +167,7 @@ function prep(){
   <label class="ck"><input type="checkbox" id="c-bank" data-ctx="bank"${c.bank?' checked':''}><span>They’re a bank or another regulated firm. Add the risk, data and supplier questions.</span></label></details>
   <div id="card">${roleCard()}</div>
   <div class="two"><div><h3>Before you dial in</h3>${ck('p',PREP)}</div><div><h3>Never on a call</h3><ul>${NEVER.map(x=>`<li>${x}</li>`).join('')}</ul><p style="margin-top:12px"><b>Aim of a ${S.len}-minute call:</b> ${AIM[S.len]}</p></div></div>
-  <div class="end">${S.brief?'':'<button class="go" id="tocall">Open the script</button>'}<button id="new">Start a new call</button><button id="demo">Load a practice call</button><button id="example">See a real example</button></div>
+  <div class="end">${S.brief?'':'<button class="go" id="tocall">Open the script</button>'}<button id="new">Start a new call</button><button id="demo">Load a practice call</button>${window.claude?.hosted?'':'<button id="example">See a real example</button>'}</div>
   <p class="dim" style="margin-top:14px">This page is internal, so don’t share your screen with it open. Calls and notes are saved privately to your account on this page, and only you can open them. <span class="sync"></span>. LinkedIn is read through your MONID connector, for about one US cent or less per person. The web search uses only names, titles and links. Your own notes go to Claude to write the questions, but not into any search.</p>`;
   crmShow();stat();callList();syncNote();
 }
