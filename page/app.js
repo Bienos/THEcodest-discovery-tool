@@ -1,7 +1,7 @@
 {
 const $=i=>document.getElementById(i), KEY='codest-call-sheet-1', LIB='codest-call-sheet-calls-1';
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const fresh=()=>({id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),src:{url:'',name:'',hint:'',paste:''},brief:null,crm:null,err:'',t:0,up:0,pitch:'',ctx:{company:'',contact:'',role:'',need:'unsure',region:'',industry:'',group:'',bank:false,init:'',trigger:'',hypo:''},len:30,step:0,asked:{},heard:{},auto:{},notes:{},score:{},done:{},timer:{at:0,acc:0},demo:false,type:'discovery',deal:'',prev:[],known:null});
+const fresh=()=>({id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),src:{url:'',name:'',hint:'',paste:''},brief:null,crm:null,err:'',t:0,up:0,pitch:'',ctx:{company:'',contact:'',role:'',need:'unsure',region:'',industry:'',group:'',bank:false,init:'',trigger:'',hypo:''},len:30,step:0,asked:{},heard:{},auto:{},notes:{},score:{},done:{},timer:{at:0,acc:0},demo:false,type:'discovery',deal:'',prev:[],known:null,status:'active'});
 const kit=(c=S)=>KIT[c.type]||KIT.discovery, times=()=>kit().times[S.len];
 const VIEWS=['prep','call','wrapup','why'];
 let S=fresh(), undo=null, view='call', hideT=0, sample=null, mcp=null, canSearch=false, job=null, col=null, synced='', CALLS=[];
@@ -160,8 +160,8 @@ function sheet(){
      ${mine.map(q=>`<div class="mq"><div><textarea id="bq-${q.k}" data-bq="${q.k}" rows="1" aria-label="Question for ${s.tab}">${esc(q.q)}</textarea><button data-rm="${q.k}" aria-label="Remove this question">Remove</button></div>${q.know?`<p><b>You know:</b> ${esc(q.know)} ${fromLine(q)}</p>`:`<p>${fromLine(q)}${esc(q.why)}</p>`}${q.good?`<p><b>Good answer:</b> ${esc(q.good)}</p>`:''}</div>`).join('')}
      <details><summary>${mine.length?'Also useful here':'Ask here'} (${std.length})</summary><ul>${std.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></details></div></section>`}).join('')}`,
    person:li.person?`<div class="two"><div><h3>Their career</h3>${d.background?`<p>${esc(d.background)}</p>`:''}<ul>${[...li.person.now,...li.person.past].slice(0,5).map(x=>`<li><b>${esc(x.title)}</b>, ${esc(x.company)} <span class="dim">${esc([x.from,x.to].filter(Boolean).join(' to '))}</span></li>`).join('')}</ul><p style="margin-top:8px">${link(li.person.url,'Open their LinkedIn')}</p></div>
-    <div><h3>Worth mentioning</h3>${d.mentions?.length?`<ul>${d.mentions.map(m=>`<li>“${esc(m.say)}” ${m.url?link(m.url,m.date||'post'):''}</li>`).join('')}</ul>`:'<p>No recent work posts to bring up.</p>'}${li.person.articles?.length?`<h3 style="margin-top:16px">They wrote</h3><ul>${li.person.articles.map(a=>`<li>${a.url?link(a.url,a.title):esc(a.title)} <span class="dim">${esc(a.where)}</span></li>`).join('')}</ul>`:''}</div></div>`:`<p>${p.about?`${esc(p.about)} ${link(p.url,host(p.url))}`:'I have no LinkedIn profile for them. Paste their link and update the sheet.'}</p>`,
-   company:`<div class="two"><div>${d.news?.some(x=>!x.careful)?`<h3>News you can use</h3>${newsList(d.news.filter(x=>!x.careful))}`:'<h3>News</h3><p>No recent headlines that would help.</p>'}${d.news?.some(x=>x.careful)?`<h3 style="margin-top:16px">Know about it, but don’t raise it</h3>${newsList(d.news.filter(x=>x.careful))}`:''}</div>
+    <div><h3>Worth mentioning</h3>${d.mentions?.length?`<ul>${d.mentions.map(m=>`<li>“${esc(m.say)}” ${m.url?link(m.url,m.date||'post'):''}</li>`).join('')}</ul>`:'<p>No recent work posts to bring up.</p>'}${li.posts?.length?`<details><summary>All their recent posts (${li.posts.length})</summary><ul>${li.posts.map(x=>`<li>${esc(x.text)} ${link(x.url,x.date||'post')}</li>`).join('')}</ul></details>`:''}${li.person.articles?.length?`<h3 style="margin-top:16px">They wrote</h3><ul>${li.person.articles.map(a=>`<li>${a.url?link(a.url,a.title):esc(a.title)} <span class="dim">${esc(a.where)}</span></li>`).join('')}</ul>`:''}</div></div>`:`<p>${p.about?`${esc(p.about)} ${link(p.url,host(p.url))}`:'I have no LinkedIn profile for them. Paste their link and update the sheet.'}</p>`,
+   company:`<div class="two"><div>${d.news?.some(x=>!x.careful)?`<h3>News you can use</h3>${newsList(d.news.filter(x=>!x.careful))}`:'<h3>News</h3><p>No recent headlines that would help.</p>'}${d.news?.some(x=>x.careful)?`<h3 style="margin-top:16px">Know about it, but don’t raise it</h3>${newsList(d.news.filter(x=>x.careful))}`:''}${b.headlines?.length?`<details><summary>Every headline found (${b.headlines.length})</summary><ul>${b.headlines.map(x=>`<li>${link(x.url,x.title)} <span class="dim">${esc([x.source,x.date].filter(Boolean).join(', '))}</span></li>`).join('')}</ul></details>`:''}${li.companyPosts?.length?`<details><summary>Company posts (${li.companyPosts.length})</summary><ul>${li.companyPosts.map(x=>`<li>${esc(x.text)} ${link(x.url,x.date||'post')}</li>`).join('')}</ul></details>`:''}</div>
     <div>${li.company?.about?`<h3>The company</h3><p>${esc(li.company.about)}</p><p style="margin-bottom:16px">${li.company.founded?`Founded ${li.company.founded}. `:''}${link(li.company.url,'Open their company page')}</p>`:''}<h3>From the web</h3><ul>${R.facts.map(f=>`<li>${esc(f.text)}${f.date?` <span class="dim">${esc(f.date)}</span>`:''} ${f.url?link(f.url,host(f.url)):'<span class="dim">no source, check it</span>'}</li>`).join('')||'<li>Nothing extra found on the web.</li>'}</ul>
     ${R.stack?.length?`<p style="margin-top:8px"><b>Technology they mention:</b> ${esc(R.stack.join(', '))}</p>`:''}${R.suppliers?.length?`<p><b>Suppliers they’ve named:</b> ${esc(R.suppliers.join(', '))}</p>`:''}${R.others?.length?`<p><b>Others there:</b> ${R.others.map(o=>`${o.url?link(o.url,o.name):esc(o.name)}, ${esc(o.title)}`).join('; ')}</p>`:''}</div></div>`,
    ready:`<div class="two"><div>${p2.objections?.length?`<h3>They’ll probably say</h3>${p2.objections.map(x=>{const o=OBJ[x.o-1];return`<details><summary>“${o[0]}”</summary><p class="dim">${esc(x.why)}</p>${o[2]?`<p><b>Ask:</b> “${o[2]}”</p>`:''}<p><b>Then say:</b> “${o[5].startsWith('intro')?esc(pitch()):o[3]}”</p><p><b>Next step:</b> ${o[4]}</p></details>`}).join('')}`:''}
@@ -198,14 +198,15 @@ function prep(){
   const src=(k,l,h,p)=>`<div><label class="f" for="s-${k}">${l}<small>${h}</small></label><input id="s-${k}" data-src="${k}" value="${esc(s[k])}" placeholder="${p}" autocomplete="off"></div>`;
   
   const later=S.type!=='discovery',open=[...document.querySelectorAll('#v-prep details[id][open]')].map(e=>e.id);
-  const form=`<div class="two" style="margin-bottom:14px">${src('name','Their name','First and last name, or their LinkedIn link','Jane Example')}${src('url','Company website','Or the company’s name or LinkedIn page','example.com')}</div>
-  <details class="paste"${s.paste||(later&&!S.prev.length)?' open':''}><summary>${later?'What happened so far: your notes, their emails, the proposal':'Add anything else you have: an email, a job ad, notes (optional)'}</summary><textarea id="s-paste" data-src="paste" rows="4" aria-label="Text about them">${esc(s.paste)}</textarea></details>
-  <div class="end block"><button class="go" id="research">${S.brief?'Update the call sheet':'Prepare me for this call'}</button>${S.brief?'<button id="anew">Search the web again too</button>':''}</div>`;
-  $('v-prep').innerHTML=`${label(S)||S.demo?`<div class="who"><p>Open now: <b>${esc(label(S))}</b></p><button class="go" data-new>New person</button></div>`:''}${journey()}${S.brief?'':`<h2>Who are you talking to?</h2><p class="lead">Type their name and the company website. The page finds them on LinkedIn, checks it’s the right person, reads their profile, posts, company page and recent news, then writes your plan and what to ask.</p>${form}`}
-  <div class="end"><button id="stop" hidden>Stop</button><p id="status" role="status"></p></div><ul id="prog" class="prog" style="margin-top:14px" hidden></ul>
-  ${sheet()}${S.brief?`<details id="redo"><summary>Correct or update ${esc(first()||'this person')}’s sheet</summary>${form}</details>`:''}
-  <div id="callbox" style="margin-top:22px"></div>
-  <div class="block" id="crm"><label class="f" for="crmq">${S.brief?'Prepare someone else from Pipedrive':'Or pick someone from Pipedrive'}<small>A person or a company. Prepare several in a row, they queue up.</small></label><div class="find"><input id="crmq" type="search" value="${esc(crmQ)}" autocomplete="off"><button id="crmgo">Find</button></div><div id="crmres"></div></div>
+  const extra=`<details class="paste"${s.paste||(later&&!S.prev.length)?' open':''}><summary>${later?'What happened so far: your notes, their emails, the proposal':'Add anything else you have: an email, a job ad, notes (optional)'}</summary><textarea id="s-paste" data-src="paste" rows="4" aria-label="Text about them">${esc(s.paste)}</textarea></details>`,
+   fields=src('name','Their name','First and last name, or their LinkedIn link','Jane Example')+src('url','Company website','Or the company’s name or LinkedIn page','example.com');
+  const running=`<div class="end"><button id="stop" hidden>Stop</button><p id="status" role="status"></p></div><ul id="prog" class="prog" style="margin-top:14px" hidden></ul>`;
+  $('v-prep').innerHTML=(S.brief?`<div class="who"><a href="#people">All people</a><button data-new>New person</button></div>${journey()}${running}
+  ${sheet()}<details id="redo"><summary>Correct or update ${esc(first()||'this person')}’s sheet</summary><div class="two" style="margin-bottom:14px">${fields}</div>${extra}<div class="end block"><button class="go" id="research">Update the call sheet</button><button id="anew">Search the web again too</button></div></details>`
+  :`<h2>Prepare a call</h2><div class="newp">${fields}<button class="go" id="research">Prepare me</button></div>${running}
+  <p class="lab" style="margin-top:14px">Which call is it?</p>${journey()}${extra}
+  <details class="paste" id="crmwrap"${crmQ?' open':''}><summary>Find them in Pipedrive instead</summary><div id="crm"><label class="f" for="crmq">A person or a company<small>Prepare several in a row. They queue up in the list below.</small></label><div class="find"><input id="crmq" type="search" value="${esc(crmQ)}" autocomplete="off"><button id="crmgo">Find</button></div><div id="crmres"></div></div></details>
+  <div id="callbox"></div>`)+`
   <details class="block" id="extra"><summary>What we do, call details and checklists</summary>${S.brief?'':`<div id="icpbox">${icpBox()}</div>`}${pitchBox()}
   <h3>Call details${S.brief?': filled in from the research, change anything that’s wrong':', if you’d rather fill them in by hand'}</h3>
   <div class="three">${t('company','Company','Used in your notes and email')}${t('contact','Contact’s first name','Used in your opening line')}
@@ -214,7 +215,7 @@ function prep(){
   <label class="ck"><input type="checkbox" id="c-bank" data-ctx="bank"${c.bank?' checked':''}><span>They’re a bank or another regulated firm. Add the risk, data and supplier questions.</span></label>
   <div id="card" style="margin-top:20px">${roleCard()}</div>
   <div class="two"><div><h3>Before you dial in</h3>${ck('p',kit().prep)}</div><div><h3>Never on a call</h3><ul>${NEVER.map(x=>`<li>${x}</li>`).join('')}</ul><p style="margin-top:12px"><b>Aim of a ${S.len}-minute ${kit().n.toLowerCase()} call:</b> ${kit().aim[S.len]}</p></div></div></details>
-  <div class="end">${S.brief?'':'<button class="go" id="tocall">Open the script</button>'}<button id="demo">Load a practice call</button>${window.claude?.hosted?'':'<button id="example">See a real example</button>'}</div>
+  <div class="end">${S.brief?'':'<button id="tocall">Open a blank script</button>'}<button id="demo">Load a practice call</button>${window.claude?.hosted?'':'<button id="example">See a real example</button>'}</div>
   <p class="dim" style="margin-top:14px">This page is internal, so don’t share your screen with it open. Calls and notes are saved privately to your account on this page, and only you can open them. LinkedIn is found and read through MONID, for about one US cent a person. Searches use only names, titles, companies and links. Your own notes go to Claude to write the questions, but not into any search. <span class="sync"></span></p>`;
   open.forEach(id=>{const e=$(id);if(e)e.open=true});grow();
   crmShow();stat();callList();syncNote();
@@ -232,15 +233,38 @@ async function crmSearch(){const q=$('crmq').value.trim();crmQ=q;crmR=null;
   crmShow()}
 async function crmPick(p,b){b.disabled=true;const c=fresh();c.len=S.len;c.type=S.brief?'discovery':S.type;c.crm={person:p.id,org:p.org};c.src.name=p.li||p.name;c.ctx.contact=p.name.split(' ')[0];c.ctx.company=p.org;
   if(!p.li&&p.orgId)c.src.url=await crmCompany(mcp,p.orgId).catch(()=>'');
-  save(c);const blank=!label(S)||S.demo||S.id==='example';if(blank){S=c;save();strip();prep()}
-  const why=begin(c);if(why){c.err=why;save(c);if(S===c)prep()}
-  crmShow();callList();if(!blank)toast(why?`${p.name}: ${why}`:`${p.name} is in line`)}
-function callList(){const e=$('callbox');if(!e)return;const all=CALLS.filter(keep).sort((a,b)=>b.t-a.t),q=listQ.toLowerCase(),L=all.filter(c=>label(c).toLowerCase().includes(q)),show=listAll||q?L:L.slice(0,6);
-  if(!all.length){e.innerHTML='';return}
-  if(!$('calls'))e.innerHTML=`<div class="block"><h3 id="callh"></h3><input id="listq" type="search" aria-label="Search your calls" placeholder="Search your calls" value="${esc(listQ)}"><ul class="pick" id="calls"></ul></div>`;
-  $('callh').textContent=`Saved people and calls (${all.length})`;$('listq').hidden=all.length<7;
-  const h=show.map(c=>`<li${c===S?' class="on"':''}><span><b>${esc(label(c))}</b><br><span class="dim">${kit(c).n}: ${state(c).toLowerCase()}</span></span><span class="end">${c===S?'<span class="dim">Open now</span>':`<button data-open="${esc(c.id)}">Open</button>`}<button data-del="${esc(c.id)}" aria-label="Remove ${esc(label(c))}">Remove</button></span></li>`).join('')+(show.length<L.length?`<li><button id="listall">Show all ${L.length}</button></li>`:'');
-  if($('calls').dataset.h!==h){$('calls').innerHTML=h;$('calls').dataset.h=h}}
+  save(c);const why=begin(c);if(why){c.err=why;save(c)}
+  crmShow();callList();toast(why?`${p.name}: ${why}`:`${p.name} is being prepared. See the list below.`)}
+const SIZE={scale:'Scale-up',ent:'Enterprise',bank:'Large bank',small:'Below our size','':'Not sorted yet'},FIT={good:'Good fit',check:'Check the fit',poor:'Poor fit','':'Not checked yet'},STATUS={active:'Active',later:'Later',won:'Won',lost:'Lost'};
+const GROUPS={stage:['Call stage',p=>KIT[p.stage].n,Object.values(KIT).map(k=>k.n)],size:['Company type',p=>SIZE[p.group],Object.values(SIZE)],fit:['Fit',p=>FIT[p.fit],Object.values(FIT)],industry:['Industry',p=>p.sector,null],status:['Status',p=>STATUS[p.status],Object.values(STATUS)]};
+let groupBy='stage';try{const g=localStorage.getItem(KEY+'-group');if(GROUPS[g])groupBy=g}catch{}
+// One entry per person, whatever number of calls they've had.
+function people(){const D=new Map(),rank=Object.keys(KIT);for(const c of CALLS)if(keep(c)){const k=dealOf(c);D.has(k)?D.get(k).push(c):D.set(k,[c])}
+  return[...D.values()].map(L=>{L.sort((a,b)=>rank.indexOf(b.type)-rank.indexOf(a.type)||b.t-a.t);const top=L[0],c=L.find(x=>x.brief)||top,b=c.brief,li=b?.li||{},co=li.company||{},R=b?.research||{company:{},person:{}},note=k=>L.map(x=>(x.notes[k]||'').trim()).find(Boolean)||'';
+    return{calls:L,top,name:li.person?.name||R.person.name||b?.name||c.ctx.contact||c.src.name||c.src.url,title:li.person?.now[0]?.title||R.person.title||'',company:c.ctx.company||co.name||'',site:co.website||(classify(c.src.url)?.type==='site'?classify(c.src.url).url:''),profile:li.person?.url||'',
+      industry:co.industry||R.company.industry||'',sector:INDUSTRIES[c.ctx.industry]?.[0]||'Not set',size:co.people?co.people.toLocaleString('en-GB'):'',hq:co.hq||R.company.hq||'',group:SIZE[c.ctx.group]?c.ctx.group:'',fit:b?.draft.fit.level||'',stage:KIT[top.type]?top.type:'discovery',status:STATUS[top.status]?top.status:'active',
+      state:state(top),next:note('next'),problem:note('problem')||note('cause'),worry:note('concern'),at:Math.max(...L.map(x=>x.brief?.at||x.t||0)),summary:b?.draft.summary||'',stack:(R.stack||[]).join(', ')}}).sort((a,b)=>b.at-a.at)}
+const day=t=>t?new Date(t).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'}):'';
+const matches=p=>{const h=[p.name,p.title,p.company,p.industry,p.sector,p.hq,p.stack,p.next,p.problem,SIZE[p.group],FIT[p.fit],STATUS[p.status],KIT[p.stage].n].join(' ').toLowerCase();return listQ.toLowerCase().split(/\s+/).every(w=>h.includes(w))};
+function callList(){const e=$('callbox');if(!e)return;const all=people(),L=all.filter(matches),max=listAll||listQ?L.length:60;
+  if(!all.length){e.innerHTML='<h2>People</h2><p class="lead">Everyone you search for is saved here and sorted for you.</p>';return}
+  if(!$('calls'))e.innerHTML=`<div class="phead"><h2 id="callh"></h2><div class="end"><button data-out="copy">Copy for Google Sheets</button><button data-out="file">Download as CSV</button></div></div>
+  <div class="ptools"><input id="listq" type="search" aria-label="Search your people" placeholder="Search by name, company, technology or notes" value="${esc(listQ)}"><label for="groupby">Sort into</label><select id="groupby">${Object.entries(GROUPS).map(([k,g])=>`<option value="${k}"${k===groupBy?' selected':''}>${g[0]}</option>`).join('')}</select></div><div id="calls"></div>`;
+  $('callh').textContent=`People (${all.length})`;
+  const [,of,order]=GROUPS[groupBy],G=new Map();for(const p of L.slice(0,max)){const k=of(p);G.has(k)?G.get(k).push(p):G.set(k,[p])}
+  const names=order?order.filter(k=>G.has(k)):[...G.keys()].sort();
+  const row=p=>`<li class="${p.status}"><div><b>${esc(p.name)}</b><span>${esc(p.title)}</span></div><div><b>${esc(p.company)}</b><span>${esc([p.industry,p.size&&`${p.size} people`].filter(Boolean).join(', '))}</span></div>
+   <div><span>${SIZE[p.group]}</span><span class="fit ${p.fit}">${FIT[p.fit]}</span></div><div><span>${KIT[p.stage].n}: ${p.state.toLowerCase()}</span><span>${p.next?`Next: ${esc(p.next)}`:day(p.at)}</span></div>
+   <div class="end"><select data-status="${esc(dealOf(p.top))}" aria-label="Status of ${esc(p.name)}">${Object.entries(STATUS).map(([k,t])=>`<option value="${k}"${k===p.status?' selected':''}>${t}</option>`).join('')}</select><button class="go" data-open="${esc(p.top.id)}">Open</button><button data-del="${esc(dealOf(p.top))}" aria-label="Remove ${esc(p.name)}">Remove</button></div></li>`;
+  const h=names.map(k=>`<section><h3>${esc(k)} <small>${G.get(k).length}</small></h3><ul class="ppl">${G.get(k).map(row).join('')}</ul></section>`).join('')+(L.length>max?`<button id="listall">Show all ${L.length}</button>`:'')+(L.length?'':'<p>Nobody matches that.</p>');
+  if($('calls').dataset.h!==h&&!$('calls').contains(document.activeElement?.closest?.('select'))){$('calls').innerHTML=h;$('calls').dataset.h=h}}
+const COLS=[['Name','name'],['Title','title'],['Company','company'],['Website','site'],['LinkedIn','profile'],['Industry','industry'],['People','size'],['Head office','hq'],['Company type',p=>SIZE[p.group]],['Fit',p=>FIT[p.fit]],['Stage',p=>KIT[p.stage].n],['Status',p=>STATUS[p.status]],['Next step','next'],['Problem','problem'],['Worry','worry'],['Technology','stack'],['Summary','summary'],['Prepared',p=>p.at?new Date(p.at).toISOString().slice(0,10):'']];
+// A leading = + - or @ would run as a formula in a spreadsheet, so those cells start with an apostrophe.
+const cell=v=>{v=String(v??'').replace(/\s+/g,' ').trim();return/^[=+\-@]/.test(v)?"'"+v:v};
+const table=()=>[COLS.map(c=>c[0]),...people().filter(matches).map(p=>COLS.map(([,f])=>cell(typeof f==='function'?f(p):p[f])))];
+async function sendOut(how){const T=table();
+  if(how==='copy'){try{await navigator.clipboard.writeText(T.map(x=>x.join('\t')).join('\n'));toast(`${T.length-1} copied. Click a cell in your sheet and paste.`)}catch{toast('Your browser blocked copying. Use Download as CSV.')}return}
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+T.map(x=>x.map(v=>`"${v.replace(/"/g,'""')}"`).join(',')).join('\r\n')],{type:'text/csv'}));a.download=`people-${new Date().toISOString().slice(0,10)}.csv`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)}
 function stat(msg){callList();const e=$('status');if(!e)return;const mine=job?.T===S,line=queue.indexOf(S);
   $('research').disabled=mine||line>=0;$('stop').hidden=!(mine||line>=0);
   const P=(mine?job.steps:S.err?S.lastSteps:null)||[];$('prog').hidden=!P.length;$('prog').innerHTML=P.map(s=>`<li class="${s.state}">${esc(s.t)}<span>${{wait:'',run:'reading…',ok:'done',bad:esc(s.why||'skipped')}[s.state]}</span></li>`).join('');
@@ -255,7 +279,7 @@ function begin(T){if(!sample)return NOAI;const p=parts(T);
   if(!p.P&&!p.K&&!p.W&&!p.C)return p.N?'Add the company’s website too, so I find the right person.':'Type their name and the company’s website.';
   if(job?.T===T||queue.includes(T))return'';T.err='';T.note='';queue.push(T);nextUp();return''}
 async function nextUp(){if(job||!queue.length)return;const T=queue.shift();try{await run(T)}finally{job=null;stat();nextUp()}}
-function research(anew){
+function research(anew){at_('prep');
   if(job?.T===S||queue.includes(S))return;S.anew=!!anew;const key=keyOf(parts(S));
   if(key&&(S.demo||S.id==='example'||(S.brief&&S.brief.key!==key))){const src={...S.src},len=S.len,type=S.type,firm=k=>String(k||'').split('|').pop(),link=S.brief&&firm(S.brief.key)===firm(key)?{deal:dealOf(S),prev:S.prev,notes:S.notes}:{},hyp=S.demo||S.id==='example'?'':S.ctx.hypo;if(S.brief?.src){S.src=S.brief.src;save()}S=fresh();Object.assign(S,{src,len,type},link);if(hyp&&!CALLS.some(c=>c.ctx.hypo===hyp))S.ctx.hypo=hyp;save();strip();prep()}
   const why=begin(S);stat(why||undefined);if(why)$('s-name').focus()}
@@ -313,7 +337,7 @@ async function run(T){
     else if(li.person&&!K&&now.length>1)warn=`Their profile lists ${now.length} current jobs. I used ${company}. For another one, paste that company’s link too.`;
     else if(found?.twins)warn=`LinkedIn shows more than one ${name} linked to ${company}. I used the ${now[0]?.title||'first one'}.`;
     else if(W&&li.company?.website&&hostOf(li.company.website)!==hostOf(W.url)&&!P)warn=`The LinkedIn page I used, ${li.company.name}, gives its website as ${hostOf(li.company.website)}, and you typed ${hostOf(W.url)}. Check it’s the same company.`;
-    const x=T.ctx;T.known=null;T.brief={key,name,webAt,maybe:found?.person?[]:found?.maybe||[],src:{...T.src},at:Date.now(),research:R,draft:D,warn,li:hasLi?{person:li.person&&{name:li.person.name,headline:li.person.headline,url:li.person.url,articles:li.person.articles,now:li.person.now.map(({title,company,from,to})=>({title,company,from,to})),past:li.person.past.map(({title,company,from,to})=>({title,company,from,to}))},company:li.company&&{...li.company,about:cut(li.company.about,420)}}:null};if(D.pitch)T.pitch='';
+    const x=T.ctx;T.known=null;T.brief={key,name,webAt,maybe:found?.person?[]:found?.maybe||[],src:{...T.src},at:Date.now(),research:R,draft:D,warn,li:hasLi?{person:li.person&&{name:li.person.name,headline:li.person.headline,url:li.person.url,articles:li.person.articles,now:li.person.now.map(({title,company,from,to})=>({title,company,from,to})),past:li.person.past.map(({title,company,from,to})=>({title,company,from,to}))},company:li.company&&{...li.company,about:cut(li.company.about,420)},posts:li.posts,companyPosts:li.companyPosts}:null,headlines:news.map(({title,url,source,date})=>({title,url,source,date}))};if(D.pitch)T.pitch='';
     Object.assign(x,{company:company||R.company.name||W?.id||x.company,contact:li.person?.first||name.split(/\s+/)[0]||x.contact,role:D.role||x.role,need:D.need!=='unsure'?D.need:x.need,region:D.region||x.region,industry:D.industry||x.industry,group:groupFor(li.company?.people||0,/bank/i.test(`${li.company?.name} ${li.company?.industry}`)?'bank':D.industry||x.industry,D.group)||x.group,bank:D.regulated||D.industry==='bank'||x.bank,init:D.init||x.init,trigger:D.trigger||x.trigger});
     for(const k in T.asked)if(/-[xh]\d/.test(k))delete T.asked[k];for(const k in T.heard)if(/-h\d/.test(k))delete T.heard[k];
     if(T.type==='discovery'){if(D.hypotheses.length)T.done.p1=true;if(R.facts.length>2)T.done.p2=true}
@@ -323,7 +347,7 @@ async function run(T){
   // These won't clear by themselves, so don't burn through the rest of the line.
   if(/not_granted|sampling_disabled|session_expired|rate_limited/.test(stopCode))for(const c of queue.splice(0)){c.err=msg;save(c)}
   if(CALLS.includes(T)||T===S)save(T);
-  if(T===S&&view==='prep'){const top=scrollY<300;prep();if(!msg&&top)document.querySelector('.sheet')?.scrollIntoView({block:'start'})}
+  if(T===S&&view==='prep'){const top=scrollY<300;at_('prep');prep();navs();if(!msg&&top)document.querySelector('.sheet')?.scrollIntoView({block:'start'})}
   else if(!sig.aborted)toast(msg?`${label(T)}: ${msg}`:`${label(T)} is ready`,msg?null:()=>openCall(T),'Open');
 }
 const has=(l,k)=>n(k)?`${l}: ${n(k)}`:null;
@@ -374,16 +398,18 @@ function drawer(o,tab){if(o){tabNow=tab||'they';$('draw').hidden=false;const p=t
     if(p){const w=S.brief?.draft.ways?.length?S.brief.draft.ways:WAYS.map(x=>x[1]);$('objs').innerHTML=`<p class="lab" style="margin-top:14px">Say</p><p class="big">“${esc(pitch())}”</p><p class="lab" style="margin-top:18px">If they want more</p>${WAYS.map((x,i)=>`<p><b>${x[0]}.</b> ${esc(w[i])}</p>`).join('')}<p style="margin-top:14px">Then go back to them: “${esc(!steps().indexOf(cur())?`What’s happening with ${C().init}?`:'So, back to your side.')}”</p>`;$('t-pitch').focus({preventScroll:true})}
     else{$('find').value='';objs();$('find').focus()}}
   else{$('draw').hidden=true;$(tabNow==='pitch'?'pitchb':'they').focus({preventScroll:true})}}
-function show(){const h=location.hash.slice(1);view=VIEWS.includes(h)?h:'call';
+const at_=h=>{try{history.replaceState(null,'','#'+h)}catch{}};
+function navs(){const home=view==='prep'&&!S.brief;document.querySelectorAll('nav a').forEach(a=>{const h=a.getAttribute('href').slice(1);h===(home?'people':view)?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current');if(h==='prep')a.hidden=!S.brief});
+  $('now').textContent=S.brief?`${S.brief.li?.person?.name||S.brief.name||S.ctx.contact||S.ctx.company}`:'';$('steps').hidden=$('len').hidden=$('clock').hidden=$('run').hidden=home&&!S.timer.at}
+function show(){const h=location.hash.slice(1);if(h==='people'&&(label(S)||S.demo||S.brief)){save();S=fresh();save();strip()}view=h==='people'?'prep':VIEWS.includes(h)?h:S.brief?'call':'prep';
   VIEWS.forEach(v=>$('v-'+v).hidden=v!==view);
-  document.querySelectorAll('nav a').forEach(a=>a.getAttribute('href')==='#'+view?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));
-  DRAW[view]();$('foot').hidden=view!=='call'}
+  DRAW[view]();navs();$('foot').hidden=view!=='call'}
 function goTo(i,focus){$('toast').hidden=true;S.step=Math.max(0,Math.min(steps().length-1,i));save();strip();
   if(view!=='call')location.hash='call';else call();
   scrollTo(0,0);if(focus)setTimeout(()=>$('n-'+focus)?.focus(),60)}
 function toast(t,u,b){$('undo').textContent=b||'Undo';undo=u||null;$('tmsg').textContent=t;$('undo').hidden=!u;$('toast').hidden=false;clearTimeout(hideT);hideT=setTimeout(()=>$('toast').hidden=true,u?9000:2500)}
-const openCall=c=>{S=c;try{localStorage.setItem(KEY,JSON.stringify(S))}catch{}strip();if(view!=='prep')location.hash='prep';else show();scrollTo(0,0)};
-function swap(next,msg){const old=S;S=next;save();strip();show();toast(msg,()=>{S=old;strip();show()})}
+const openCall=c=>{S=c;try{localStorage.setItem(KEY,JSON.stringify(S))}catch{}strip();at_('prep');show();scrollTo(0,0)};
+function swap(next,msg){const old=S;S=next;save();strip();show();toast(msg,()=>{S=old;if(view==='prep')at_('prep');strip();show()})}
 
 document.addEventListener('click',async e=>{
   const b=e.target.closest('button');if(!b)return;const d=b.dataset;
@@ -412,17 +438,20 @@ document.addEventListener('click',async e=>{
   else if(d.rm){const q=S.brief.draft.questions,x=q.splice(+d.rm,1)[0],i=+d.rm;save();prep();toast('Question removed',()=>{q.splice(i,0,x);save();prep()})}
   else if(d.maybe){S.src.name=S.brief.maybe[+d.maybe].url;save();$('s-name').value=S.src.name;const why=begin(S);stat(why||undefined);scrollTo(0,0)}
   else if(d.open){const x=CALLS.find(c=>c.id===d.open);if(x)openCall(x)}
-  else if(d.del){const x=CALLS.find(c=>c.id===d.del);if(!x)return;const i=queue.indexOf(x);if(i>=0)queue.splice(i,1);if(job?.T===x)job.ctl.abort();const was=x===S;dropCall(x);if(was){S=fresh();save();strip();show()}else callList();crmShow();toast('Call removed',()=>{save(x);if(was)openCall(x);else callList()})}
+  else if(d.del){const L=CALLS.filter(c=>dealOf(c)===d.del);if(!L.length)return;for(const x of L){const i=queue.indexOf(x);if(i>=0)queue.splice(i,1);if(job?.T===x)job.ctl.abort();dropCall(x)}if(L.includes(S)){S=fresh();save()}b.blur();callList();crmShow();toast(L.length>1?`Removed with ${L.length} calls`:'Removed',()=>{L.forEach(x=>save(x));callList()})}
+  else if(d.out)sendOut(d.out);
   else if(b.id==='shut')drawer(false);
   else if(b.id==='demo'){const x=load(DEMO);x.demo=true;swap(x,'Practice call loaded');location.hash='call'}
   else if(b.id==='example'){try{const r=await fetch('example.json');if(!r.ok)throw 0;const x=load(await r.json());x.id='example';swap(x,'Real example loaded');location.hash='prep';scrollTo(0,0)}catch{toast('The example isn’t available here')}}
-  else if('new' in d){sheetTab='ask';if(view!=='prep')location.hash='prep';swap(fresh(),'Ready for a new person. The last one is saved.');scrollTo(0,0);$('s-name')?.focus({preventScroll:true})}
+  else if('new' in d){sheetTab='ask';at_('people');swap(fresh(),'Ready for a new person. The last one is saved.');scrollTo(0,0);$('s-name')?.focus({preventScroll:true})}
   else if(b.id==='undo'&&undo){const f=undo;undo=null;$('toast').hidden=true;f()}
 });
 document.addEventListener('input',e=>{
   const d=e.target.dataset;
   if(e.target.id==='find')return objs();
   if(e.target.id==='listq'){listQ=e.target.value;return callList()}
+  if(e.target.id==='groupby'){groupBy=e.target.value;try{localStorage.setItem(KEY+'-group',groupBy)}catch{}e.target.blur();return callList()}
+  if(d.status){for(const c of CALLS.filter(c=>dealOf(c)===d.status)){c.status=e.target.value;save(c)}e.target.blur();return callList()}
   if(e.target.id==='crmq'){crmQ=e.target.value;return}
   if(d.note){S.notes[d.note]=e.target.value;save();if(view==='wrapup'){$('mail').textContent=email();$('pipe').textContent=pipe()}else side()}
   else if(d.q){S.asked[d.q]=e.target.checked;save();askBox();side()}
