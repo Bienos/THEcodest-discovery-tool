@@ -5,12 +5,14 @@ const LOGIN = note => `<!doctype html><html lang="en-GB"><meta charset="utf-8"><
 const read = (req, max) => new Promise((ok, no) => { let n = 0; const parts = []; req.on('data', d => { n += d.length; if (n > max) { no({code: 'prompt_too_large', status: 413}); req.destroy(); } else parts.push(d); }); req.on('end', () => ok(Buffer.concat(parts).toString())); req.on('error', no); });
 
 async function start(cfg) {
-  const auth = require('./auth')(cfg), ask = cfg.ai ? require('./ai')(cfg) : null, src = require('./sources')(cfg), calls = await require('./calls')(cfg.database), used = new Map();
+  const auth = require('./auth')(cfg), ask = cfg.ai ? require('./ai')(cfg) : null, src = require('./sources')(cfg), store = require('./calls')(cfg.database, cfg.databasePassword), used = new Map();
+  // Give the database a moment, but never hold the site up for it.
+  if (store) await Promise.race([store.first, new Promise(r => setTimeout(r, 12000))]);
   const files = new Map(); for (const f of fs.readdirSync(PAGE, {recursive: true})) { const full = path.join(PAGE, f), type = TYPE[path.extname(f)]; if (type) files.set('/' + f.split(path.sep).join('/'), {type, body: fs.readFileSync(full)}); }
   files.set('/host.js', {type: TYPE['.js'], body: fs.readFileSync(path.join(__dirname, 'host.js'))});
   const index = files.get('/index.html'); index.body = Buffer.from(index.body.toString().replace('<script src="data.js">', '<script src="/host.js"></script>\n<script src="data.js">'));
   const server = http.createServer(async (req, res) => {
-    const url = new URL(req.url, 'http://x'), at = url.pathname, m = req.method, reply = (status, body, headers = {}) => { res.writeHead(status, {...HEAD, 'cache-control': 'no-store', ...headers}); res.end(body); }, out = (body, status = 200) => reply(status, JSON.stringify(body), {'content-type': 'application/json'});
+    const calls = store?.ready ? store : null, url = new URL(req.url, 'http://x'), at = url.pathname, m = req.method, reply = (status, body, headers = {}) => { res.writeHead(status, {...HEAD, 'cache-control': 'no-store', ...headers}); res.end(body); }, out = (body, status = 200) => reply(status, JSON.stringify(body), {'content-type': 'application/json'});
     try {
       if (at === '/healthz') return out({ok: true});
       // Changes must come from this site's own pages.
@@ -40,7 +42,7 @@ async function start(cfg) {
         const note = result => console.log(JSON.stringify({lookup: src.known(b.endpoint) ? b.endpoint : 'other', who, result, seconds: Math.round((Date.now() - t) / 1000)}));
         try { const r = await src.lookup(b.endpoint, b.input); note(r.outcome || r.status); return out(r); } catch (e) { note(e?.code || 'error'); throw e; } }
       if (at === '/api/crm' && m === 'POST') { const b = JSON.parse(await read(req, 5000)); return out(await src.crm(b.tool, b.input)); }
-      if (calls && at === '/api/calls' && m === 'GET') return out({calls: await calls.list(who)});
+      if (calls && at === '/api/calls' && m === 'GET') { const ids = url.searchParams.get('ids'); return out({calls: ids ? await calls.get(who, ids.split(',').slice(0, 25)) : await calls.index(who)}); }
       const id = calls && /^\/api\/calls\/([a-z0-9_-]{1,60})$/i.exec(at)?.[1];
       if (id && m === 'DELETE') { await calls.remove(who, id); return out({ok: true}); }
       if (id && m === 'PUT') { const b = JSON.parse(await read(req, 3e5)); if (typeof b.s !== 'string' || !Number.isSafeInteger(b.t)) return out({error: 'bad_request'}, 400); await calls.save(who, id, {t: b.t, label: String(b.label || '').slice(0, 200), s: b.s}); return out({ok: true}); }
@@ -52,7 +54,7 @@ async function start(cfg) {
     } catch (e) { const known = e?.code && !(e instanceof Error); if (!known) console.error(JSON.stringify({failed: at.replace(/calls\/.*/, 'calls'), error: e?.name, code: e?.code})); if (!res.headersSent) out({error: known ? e.code : e instanceof SyntaxError ? 'bad_request' : 'unavailable'}, known ? e.status || 200 : e instanceof SyntaxError ? 400 : 500); else res.end(); }
   });
   server.requestTimeout = 60000; await new Promise(r => server.listen(cfg.port, r));
-  const stop = () => { server.close(() => calls?.close()); server.closeIdleConnections(); }; process.once('SIGTERM', stop); return {server, stop};
+  const stop = () => { server.close(() => store?.close()); server.closeIdleConnections(); }; process.once('SIGTERM', stop); return {server, stop};
 }
 module.exports = start;
-if (require.main === module) { let cfg; try { cfg = require('./config')(); } catch (e) { console.error(e.message); process.exit(1); } start(cfg).then(() => console.log(`Listening on ${cfg.port}. AI ${cfg.ai ? 'on' : 'off, add ANTHROPIC_API_KEY'}. LinkedIn ${cfg.monidKey ? 'on' : 'off'}. Pipedrive ${cfg.crmToken ? 'on' : 'off'}. Saving ${cfg.database ? 'in the database' : 'in the browser'}.`), e => { console.error('Can’t start:', e.code || e.message); process.exit(1); }); }
+if (require.main === module) { let cfg; try { cfg = require('./config')(); } catch (e) { console.error(e.message); process.exit(1); } start(cfg).then(() => console.log(`Listening on ${cfg.port}. AI ${cfg.ai ? 'on' : 'off, add ANTHROPIC_API_KEY'}. LinkedIn ${cfg.monidKey ? 'on' : 'off'}. Pipedrive ${cfg.crmToken ? 'on' : 'off'}. Saving ${cfg.database ? 'in the database, when connected' : 'in the browser'}.`), e => { console.error('Can’t start:', e.code || e.message); process.exit(1); }); }

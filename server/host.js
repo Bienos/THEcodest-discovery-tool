@@ -7,7 +7,23 @@
   const mcp = {callTool: async (server, tool, input, o = {}) => ({payload: server === 'MONID' ? await send('/api/lookup', {endpoint: input.endpoint, input: input.input}, o.signal) : await send('/api/crm', {tool, input}, o.signal)})};
   const db = {collection: () => ({
     doc: id => ({set: v => send('/api/calls/' + encodeURIComponent(id), v, undefined, 'PUT'), delete: () => send('/api/calls/' + encodeURIComponent(id), null, undefined, 'DELETE')}),
-    onSnapshot(next) { let last = ''; const pull = async () => { if (document.hidden) return; try { const rows = (await send('/api/calls', null, undefined, 'GET')).calls, now = JSON.stringify(rows.map(r => [r.id, r.t])); if (now !== last) { last = now; next({metadata: {fromCache: false}, docs: rows.map(r => ({id: r.id, data: () => r}))}); } } catch {} }; pull(); setInterval(pull, 20000); document.addEventListener('visibilitychange', pull); }
+    onSnapshot(next) {
+      let last = '', busy = false; const have = new Map();
+      const pull = async () => {
+        if (document.hidden || busy) return; busy = true;
+        try {
+          const index = (await send('/api/calls', null, undefined, 'GET')).calls, now = JSON.stringify(index);
+          if (now !== last) {
+            // Contents only for what's new or changed.
+            const need = index.filter(r => have.get(r.id)?.t !== r.t).map(r => r.id);
+            for (let i = 0; i < need.length; i += 25) for (const r of (await send('/api/calls?ids=' + need.slice(i, i + 25).join(','), null, undefined, 'GET')).calls) have.set(r.id, r);
+            const ids = new Set(index.map(r => r.id)); for (const id of have.keys()) if (!ids.has(id)) have.delete(id);
+            last = now; next({metadata: {fromCache: false}, docs: [...have.values()].map(r => ({id: r.id, data: () => r}))});
+          }
+        } catch {} busy = false;
+      };
+      pull(); setInterval(pull, 20000); document.addEventListener('visibilitychange', pull);
+    }
   })};
   const me = send('/api/me', null, undefined, 'GET');
   window.claude = {hosted: true, use: async name => { const m = await me; return {sample: m.ai ? sample : null, mcp, db: m.saves ? db : null, user: {id: async () => m.name}}[name] ?? null; }};

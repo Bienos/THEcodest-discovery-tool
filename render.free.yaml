@@ -1,4 +1,4 @@
-# The free set-up: no database, so calls stay in each person's browser.
+# The free set-up. Calls stay in each person's browser until you add DATABASE_URL (see the README).
 # Add ANTHROPIC_API_KEY, MONID_API_KEY and PIPEDRIVE_API_TOKEN on the service's Environment page.
 services:
   - type: web
@@ -18,4 +18,6 @@ services:
       - key: SESSION_SECRET
         generateValue: true
       - key: CODE_PAT # The first login code. Add CODE_NAME for each colleague
+        generateValue: true
+      - key: DATABASE_PASSWORD # Used only when DATABASE_URL is set
         generateValue: true

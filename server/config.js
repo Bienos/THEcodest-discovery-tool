@@ -15,5 +15,5 @@ module.exports = (env = process.env) => {
   if (!Number.isInteger(limit) || limit < 0) problems.push('DAILY_AI_CALLS must be a whole number. Use 0 for no limit.');
   if (problems.length) throw new Error('Can’t start:\n- ' + problems.join('\n- '));
   return {ai: !!env.ANTHROPIC_API_KEY, people, limit, secret: [env.SESSION_SECRET, env.ANTHROPIC_API_KEY, env.MONID_API_KEY].join('|'), port: Number(env.PORT) || 3000, secure: env.NODE_ENV === 'production', model: env.MODEL || 'claude-opus-5-6',
-    monidKey: env.MONID_API_KEY || '', monidUrl: env.MONID_URL || 'https://api.monid.ai', crmToken: env.PIPEDRIVE_API_TOKEN || '', crmUrl: env.PIPEDRIVE_URL || 'https://api.pipedrive.com/api/v2', database: env.DATABASE_URL || ''};
+    monidKey: env.MONID_API_KEY || '', monidUrl: env.MONID_URL || 'https://api.monid.ai', crmToken: env.PIPEDRIVE_API_TOKEN || '', crmUrl: env.PIPEDRIVE_URL || 'https://api.pipedrive.com/api/v2', database: env.DATABASE_URL || '', databasePassword: env.DATABASE_PASSWORD || ''};
 };

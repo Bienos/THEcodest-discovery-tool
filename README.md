@@ -53,7 +53,8 @@ The files in `page/` are the same in both.
 | `MONID_API_KEY` | Optional. From app.monid.ai. Finds and reads LinkedIn, about $0.01 a person |
 | `PIPEDRIVE_API_TOKEN` | Optional. Everyone who logs in can search what this token's owner can see, so use an account with limited access |
 | `SESSION_SECRET` | 12 or more characters. Keeps people logged in and is never typed on the site. Render makes this one |
-| `DATABASE_URL` | Optional Postgres. Without it, calls stay in the browser |
+| `DATABASE_URL` | Optional Postgres. Without it, calls stay in the browser. The site runs even when the database is down |
+| `DATABASE_PASSWORD` | Optional. Keeps the password out of `DATABASE_URL`. On first start the log shows its one-way fingerprint, to create the login with: `create role NAME login password 'FINGERPRINT'` |
 | `DAILY_AI_CALLS` | Optional. AI calls per person per day, 100 by default. A call sheet uses 2. `0` means no limit |
 | `MODEL` | Optional. `claude-opus-5-6` by default |
 
