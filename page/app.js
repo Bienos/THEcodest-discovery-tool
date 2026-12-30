@@ -74,7 +74,7 @@ function questions(s){
   const c=C(),r=[...s.ask.map(q=>typeof q==='function'?{t:q(c)}:typeof q==='string'?{t:q}:{t:q.t,tag:'Added from research'})];
   const all=r.map((q,i)=>({...q,k:`${s.id}-${i}`}));
   const mine=(S.brief?.draft.questions||[]).map((q,i)=>({...q,i})).filter(q=>q.step===s.id);
-  if(mine.length)all.unshift(...mine.map(q=>({t:q.q,k:`${s.id}-x${q.i}`,tag:`${first()?`For ${first()}`:'Tailored'}: ${q.why}${q.tests?` Finds out ${TESTS[q.tests]}.`:''}`})));
+  if(mine.length)all.unshift(...mine.map(q=>({t:q.q,know:q.know,good:q.good,k:`${s.id}-x${q.i}`,tag:`${first()?`For ${first()}`:'Tailored'}: ${q.why}${q.tests?` Finds out ${TESTS[q.tests]}.`:''}`})));
   else if(s.slot==='role'&&role())role()[4].forEach((t,i)=>all.push({t,k:`${s.id}-${S.ctx.role}${i}`,tag:`For a ${role()[0]}`}));
   const gq=!mine.length&&ICP[S.ctx.group]?.q?.[s.id];if(gq)all.push({t:gq[0],k:`${s.id}-g${S.ctx.group}`,tag:`ICP: ${gq[1]}`});
   if(s.slot==='need'&&!mine.length)all.unshift({t:need().q,k:`${s.id}-${S.ctx.need}`,tag:S.ctx.need==='unsure'?'When the need is unclear':`For ${need().n}`});
@@ -101,7 +101,7 @@ function nowAsk(s){
   for(const a of A)for(const[i,t]of a.ask.entries())if(!S.asked[`${a.k}-${i}`])return{k:`${a.k}-${i}`,t,tag:`Because they said “${a.say}”`};
   return questions(s).find(q=>!S.asked[q.k])||null}
 function askBox(){const e=$('ask');if(!e)return;const s=cur(),q=nowAsk(s),l=steps(),nx=l[l.indexOf(s)+1];
-  e.innerHTML=`<p class="lab">Ask now</p>${q?`<div class="say" id="nowq">“${esc(q.t)}”${q.tag?`<em>${esc(q.tag)}</em>`:''}</div><button class="go" data-asked="${esc(q.k)}">Asked, next question</button>`:`<div class="say" id="nowq">${nx?`You’ve covered this step. Move on to ${nx.tab}.`:'You’ve covered everything. Book the next step before you hang up.'}</div>`}
+  e.innerHTML=`<p class="lab">Ask now</p>${q?`<div class="say" id="nowq">“${esc(q.t)}”${q.tag&&!q.know?`<em>${esc(q.tag)}</em>`:''}</div>${q.know?`<div class="ctxt"><p><b>You know:</b> ${esc(q.know)}</p>${q.good?`<p><b>Good answer:</b> ${esc(q.good)}</p>`:''}</div>`:''}<button class="go" data-asked="${esc(q.k)}">Asked, next question</button>`:`<div class="say" id="nowq">${nx?`You’ve covered this step. Move on to ${nx.tab}.`:'You’ve covered everything. Book the next step before you hang up.'}</div>`}
   <p class="lab" style="margin-top:20px">What did they say?</p><div class="hear">${answers(s).map(a=>`<button data-heard="${a.k}" aria-pressed="${!!S.heard[a.k]}">${esc(a.say)}</button>`).join('')}</div>`}
 function hear(k){const s=cur(),A=answers(s),a=A.find(x=>x.k===k);if(!a)return;
   if(S.heard[k]){delete S.heard[k];a.ask.forEach((_,i)=>delete S.asked[`${k}-${i}`])}else S.heard[k]=Date.now();
@@ -145,7 +145,7 @@ const link=(u,t)=>u?`<a href="${esc(u)}" target="_blank" rel="noopener">${esc(t)
 const host=u=>{try{return new URL(u).hostname.replace(/^www\./,'')}catch{return''}};
 const icpBox=()=>{const g=ICP[S.ctx.group],k=S.brief?.draft.icp||{};if(!S.ctx.group)return'';return `<div class="block"><h3>Our ICP: ${g.n}</h3><div class="two" style="margin-bottom:8px"><div><p><b>Usual situation:</b> ${g.sit}</p><p><b>Listen for:</b> ${g.trig}.</p></div><div><p><b>Biggest fear:</b> ${g.fear}</p><p><b>Best way in:</b> ${g.way}</p></div></div>
   <ul class="icp">${ICPFIT.map(([id,t,q])=>`<li><span><b>${t}</b><br>${k[id]?esc(k[id]):`Ask: “${q}”`}</span><span class="${k[id]?'':'ask'}">${k[id]?'Known':'Find out'}</span></li>`).join('')}</ul></div>`};
-const TABS=[['ask','Questions'],['person','Person'],['company','Company and news'],['ready','Be ready for'],['fit','Fit']];let sheetTab='ask';
+const TABS=[['ask','Step by step'],['person','Person'],['company','Company and news'],['ready','Be ready for'],['fit','Fit']];let sheetTab='ask';
 const winBox=d=>{const p=d.plan||{};if(!p.goal&&!p.moves?.length)return'';return`<div class="win"><h3>How you win this call</h3>${p.goal?`<p>${esc(p.goal)}</p>`:''}${p.moves?.length?`<ol>${p.moves.map((x,i)=>`<li><b>${i+1}. ${esc(x.do)}</b><q>${esc(x.say)}</q></li>`).join('')}</ol>`:''}</div>`};
 const fromLine=q=>q.src?`<span class="from">${q.src.url?link(q.src.url,q.src.t):esc(q.src.t)}</span> `:'';
 const newsList=l=>`<ul>${l.map(x=>`<li>${link(x.url,x.title)} <span class="dim">${esc([x.source,x.date].filter(Boolean).join(', '))}</span><br>${esc(x.why)}${x.say?`<br><b>Say:</b> “${esc(x.say)}”`:''}</li>`).join('')}</ul>`;
@@ -154,8 +154,11 @@ function sheet(){
   const c=li.company?{name:li.company.name,does:li.company.tagline||R.company.does,industry:li.company.industry,size:li.company.people?`about ${li.company.people.toLocaleString('en-GB')} people`:R.company.size,hq:li.company.hq||R.company.hq}:R.company;
   const fit={good:'Looks like a fit',check:'Check the fit',poor:'Probably not a fit'}[d.fit.level];
   const panel={
-   ask:`<p>They’re already in your script, in the right step. Click one to change the wording so it sounds like you.</p>
-    <div class="bqs ql">${d.questions.map((q,i)=>`<div><label for="bq-${i}">${STEPNAME[q.step]}</label><div><textarea id="bq-${i}" data-bq="${i}" rows="1">${esc(q.q)}</textarea><small>${fromLine(q)}${esc(q.why)}</small></div><button data-rm="${i}" aria-label="Remove this question">Remove</button></div>`).join('')}</div>`,
+   ask:`<p>Your call, step by step. The large questions are written for ${esc(first()||'this person')}. Click one to change the wording.</p>
+    ${steps().map((s,i)=>{const mine=d.questions.map((q,k)=>({...q,k})).filter(q=>q.step===s.id),std=s.ask.map(q=>typeof q==='function'?q(C()):q.t||q);return`<section class="stp"><div class="sh"><h3>${s.tab}</h3><span>${start(s)} to ${times()[s.id]} min</span><p>${esc(s.goal||'')}</p><button data-step="${i}">Open in script</button></div>
+     <div class="ql">${s.last?'<p><b>Start by</b> playing back what you heard.</p>':`<p><b>Start with:</b> “${esc(s.say(C()))}”</p>`}
+     ${mine.map(q=>`<div class="mq"><div><textarea id="bq-${q.k}" data-bq="${q.k}" rows="1" aria-label="Question for ${s.tab}">${esc(q.q)}</textarea><button data-rm="${q.k}" aria-label="Remove this question">Remove</button></div>${q.know?`<p><b>You know:</b> ${esc(q.know)} ${fromLine(q)}</p>`:`<p>${fromLine(q)}${esc(q.why)}</p>`}${q.good?`<p><b>Good answer:</b> ${esc(q.good)}</p>`:''}</div>`).join('')}
+     <details><summary>${mine.length?'Also useful here':'Ask here'} (${std.length})</summary><ul>${std.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></details></div></section>`}).join('')}`,
    person:li.person?`<div class="two"><div><h3>Their career</h3>${d.background?`<p>${esc(d.background)}</p>`:''}<ul>${[...li.person.now,...li.person.past].slice(0,5).map(x=>`<li><b>${esc(x.title)}</b>, ${esc(x.company)} <span class="dim">${esc([x.from,x.to].filter(Boolean).join(' to '))}</span></li>`).join('')}</ul><p style="margin-top:8px">${link(li.person.url,'Open their LinkedIn')}</p></div>
     <div><h3>Worth mentioning</h3>${d.mentions?.length?`<ul>${d.mentions.map(m=>`<li>“${esc(m.say)}” ${m.url?link(m.url,m.date||'post'):''}</li>`).join('')}</ul>`:'<p>No recent work posts to bring up.</p>'}${li.person.articles?.length?`<h3 style="margin-top:16px">They wrote</h3><ul>${li.person.articles.map(a=>`<li>${a.url?link(a.url,a.title):esc(a.title)} <span class="dim">${esc(a.where)}</span></li>`).join('')}</ul>`:''}</div></div>`:`<p>${p.about?`${esc(p.about)} ${link(p.url,host(p.url))}`:'I have no LinkedIn profile for them. Paste their link and update the sheet.'}</p>`,
    company:`<div class="two"><div>${d.news?.some(x=>!x.careful)?`<h3>News you can use</h3>${newsList(d.news.filter(x=>!x.careful))}`:'<h3>News</h3><p>No recent headlines that would help.</p>'}${d.news?.some(x=>x.careful)?`<h3 style="margin-top:16px">Know about it, but don’t raise it</h3>${newsList(d.news.filter(x=>x.careful))}`:''}</div>
@@ -374,7 +377,7 @@ function drawer(o,tab){if(o){tabNow=tab||'they';$('draw').hidden=false;const p=t
 function show(){const h=location.hash.slice(1);view=VIEWS.includes(h)?h:'call';
   VIEWS.forEach(v=>$('v-'+v).hidden=v!==view);
   document.querySelectorAll('nav a').forEach(a=>a.getAttribute('href')==='#'+view?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));
-  DRAW[view]();$('foot').hidden=$('steps').hidden=view!=='call';if(view==='call')strip()}
+  DRAW[view]();$('foot').hidden=view!=='call'}
 function goTo(i,focus){$('toast').hidden=true;S.step=Math.max(0,Math.min(steps().length-1,i));save();strip();
   if(view!=='call')location.hash='call';else call();
   scrollTo(0,0);if(focus)setTimeout(()=>$('n-'+focus)?.focus(),60)}

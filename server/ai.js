@@ -7,7 +7,7 @@ module.exports = ({model}) => {
     const messages = [{role: 'user', content: prompt}], started = Date.now(); let input = 0, cached = 0, output = 0, searches = 0, container;
     try {
       for (let turn = 0; turn < 5; turn++) {
-        const reply = await client.beta.messages.stream({model, max_tokens: 16000, messages, output_config: {effort: web ? 'low' : 'medium'}, betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default',
+        const reply = await client.beta.messages.stream({model, max_tokens: 32000, messages, output_config: {effort: web ? 'low' : 'high'}, betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default',
           ...(web && {tools: [{type: 'web_search_20260318', name: 'web_search', max_uses: 4}]}), ...(container && {container})}, {signal}).finalMessage();
         const u = reply.usage; input += u.input_tokens + (u.cache_creation_input_tokens || 0); cached += u.cache_read_input_tokens || 0; output += u.output_tokens; searches += u.server_tool_use?.web_search_requests || 0; container = reply.container?.id || container;
         if (reply.stop_reason === 'pause_turn') { messages.push({role: 'assistant', content: reply.content}); continue; }
