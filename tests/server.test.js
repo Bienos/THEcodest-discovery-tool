@@ -52,6 +52,7 @@ const PAT = 'pat-test-code-123456', SAM = 'sam-test-code-123456', KEYS = ['test-
     const id = (await list(sam))[0].id; await post('/api/calls/' + id, null, pat, 'DELETE'); check('one person can’t delete another’s call', (await list(sam)).length === 1);
     const two = await browser.newContext(), q = await two.newPage(); await q.goto(url); await q.fill('#code', SAM); await q.click('button'); await q.waitForSelector('#calls li'); check('shows saved calls on another device', /Jane Example/.test(await q.innerText('#calls'))); await post('/api/calls/' + id, null, sam, 'DELETE'); check('deletes for good', (await list(sam)).length === 0); }
   let capped; for (let i = 0; i < 13; i++) capped = await ask(); check('stops at the daily AI limit', capped.error === 'rate_limited');
-  check('keeps people’s details out of the logs', lines.length > 3 && !lines.some(l => /Jane|Example|linkedin/i.test(l)), lines.find(l => /Jane|Example|linkedin/i.test(l)));
+  check('logs how each lookup went', lines.some(l => /"lookup":"\/linkedin.profile".*SUCCEEDED/.test(l)) && lines.some(l => /"result":"BLOCKED"/.test(l)) && lines.some(l => /"lookup":"other"/.test(l)));
+  check('keeps people’s details out of the logs', lines.length > 3 && !lines.some(l => /Jane|Example|linkedin\.com\//i.test(l)), lines.find(l => /Jane|Example|linkedin\.com\//i.test(l)));
   check('no script errors', !errors.length, errors); await browser.close(); app.stop(); fake.close(); fake.closeAllConnections(); setTimeout(() => process.exit(bad ? 1 : 0), 200);
 })().catch(e => { process.stdout.write('FAIL server: ' + e.stack + '\n'); process.exit(1); });

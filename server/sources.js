@@ -2,6 +2,7 @@
 const LOOKUPS = {'/linkedin.profile': ['anyapi', .01, .005], '/linkedin.profile_posts_thin': ['anyapi', .02, .006], '/linkedin.company': ['anyapi', .01, .003], '/linkedin/company-posts': ['litescrape', .01], '/google.search': ['anyapi', .005, .003], '/google.news': ['anyapi', .005, .002]};
 const json = async (url, opts, ms) => { let r; try { r = await fetch(url, {...opts, redirect: 'error', signal: AbortSignal.timeout(ms)}); } catch { throw {code: 'server_unavailable'}; } if (r.status === 401 || r.status === 403) throw {code: 'needs_reauth'}; if (r.status === 429) throw {code: 'rate_limited'}; const body = await r.json().catch(() => null); return {status: r.status, body}; };
 module.exports = ({monidKey, monidUrl, crmToken, crmUrl}) => ({
+  known: endpoint => Object.hasOwn(LOOKUPS, endpoint),
   async lookup(endpoint, input) {
     if (!monidKey) throw {code: 'server_not_connected'};
     const [provider, maxCost, cap] = Object.hasOwn(LOOKUPS, endpoint) ? LOOKUPS[endpoint] : []; if (!provider) throw {code: 'bad_request'};

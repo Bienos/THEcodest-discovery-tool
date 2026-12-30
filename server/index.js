@@ -35,7 +35,10 @@ async function start(cfg) {
         const stop = new AbortController(); res.on('close', () => stop.abort()); res.writeHead(200, {...HEAD, 'cache-control': 'no-store', 'content-type': 'application/json', 'x-accel-buffering': 'no'}); res.write(' '); const beat = setInterval(() => res.write(' '), 10000);
         let done; try { done = {value: await ask({prompt: b.prompt, web: b.web === true, signal: stop.signal, who})}; } catch (e) { done = {error: e?.code || 'upstream_error'}; } clearInterval(beat); return res.end(JSON.stringify(done));
       }
-      if (at === '/api/lookup' && m === 'POST') { const b = JSON.parse(await read(req, 5000)); return out(await src.lookup(b.endpoint, b.input)); }
+      if (at === '/api/lookup' && m === 'POST') { const b = JSON.parse(await read(req, 5000)), t = Date.now();
+        // Which lookup and how it went, never who it was about.
+        const note = result => console.log(JSON.stringify({lookup: src.known(b.endpoint) ? b.endpoint : 'other', who, result, seconds: Math.round((Date.now() - t) / 1000)}));
+        try { const r = await src.lookup(b.endpoint, b.input); note(r.outcome || r.status); return out(r); } catch (e) { note(e?.code || 'error'); throw e; } }
       if (at === '/api/crm' && m === 'POST') { const b = JSON.parse(await read(req, 5000)); return out(await src.crm(b.tool, b.input)); }
       if (calls && at === '/api/calls' && m === 'GET') return out({calls: await calls.list(who)});
       const id = calls && /^\/api\/calls\/([a-z0-9_-]{1,60})$/i.exec(at)?.[1];
