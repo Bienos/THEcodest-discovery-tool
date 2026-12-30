@@ -21,7 +21,7 @@ services:
         fromDatabase:
           name: discovery-call-sheet-db
           property: connectionString
-      - key: ACCESS_CODES # name:code, name:code (16 characters or more each)
+      - key: ACCESS_CODES # name:code, name:code (12 characters or more each)
         sync: false
       - key: ANTHROPIC_API_KEY
         sync: false

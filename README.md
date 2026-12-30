@@ -46,12 +46,12 @@ The files in `page/` are the same in both.
 
 | Setting | What it is |
 | --- | --- |
-| `CODE_NAME` | One per person who can log in, such as `CODE_PAT`. 16 or more characters, and Render can generate it. Delete it to log that person out everywhere |
+| `CODE_NAME` | One per person who can log in, such as `CODE_PAT`. 12 or more characters, and Render can generate it. Delete it to log that person out everywhere |
 | `ACCESS_CODES` | The same in one setting, as `name:code, name:code` |
 | `ANTHROPIC_API_KEY` | From the Claude Console. Pays for research and writing. Without it the script and notes work, but nothing is researched |
 | `MONID_API_KEY` | Optional. From app.monid.ai. Reads LinkedIn, about $0.006 a person |
 | `PIPEDRIVE_API_TOKEN` | Optional. Everyone who logs in can search what this token's owner can see, so use an account with limited access |
-| `SESSION_SECRET` | 32 or more random characters. Render makes this one |
+| `SESSION_SECRET` | 12 or more characters. Keeps people logged in and is never typed on the site. Render makes this one |
 | `DATABASE_URL` | Optional Postgres. Without it, calls stay in the browser |
 | `DAILY_AI_CALLS` | Optional. AI calls per person per day, 100 by default. A call sheet uses 2. `0` means no limit |
 | `MODEL` | Optional. `claude-opus-5-6` by default |

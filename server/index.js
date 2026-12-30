@@ -20,6 +20,7 @@ async function start(cfg) {
         if (m !== 'POST') return who ? reply(303, '', {location: '/'}) : reply(200, LOGIN(''), html);
         const ip = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress).split(',')[0].trim();
         if (auth.blocked(ip)) return reply(429, LOGIN('Too many tries. Wait 15 minutes.'), html);
+        await auth.turn();
         const name = auth.login(new URLSearchParams(await read(req, 2000)).get('code') || ''); if (name) return reply(303, '', {location: '/#prep', 'set-cookie': auth.cookie(name)});
         auth.wrong(ip); return reply(401, LOGIN('That code isn’t right.'), html);
       }
