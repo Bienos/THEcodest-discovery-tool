@@ -1,25 +1,20 @@
-// During a call the page leads with the next question. Notes are optional.
+// During a call: one section at a time, two or three questions, nothing else in the way.
 require('./harness')('live', async ({open, prepare, check}) => {
-  const p = await open(), now = () => p.innerText('#nowq'), S = () => p.evaluate(() => JSON.parse(localStorage['codest-call-sheet-1']));
+  const p = await open(), S = () => p.evaluate(() => JSON.parse(localStorage['codest-call-sheet-1'])), go = i => p.click(`#steps [data-step="${i}"]`), asks = () => p.locator('.cg .gq b').allInnerTexts();
   await prepare(p, 'Jane Example', 'example.com'); const sheet = await p.textContent('.sheet'), prompt = await p.evaluate(() => __prompts.at(-1));
-  check('shows news with a way to bring it up', /joins a payments scheme/.test(sheet) && /What does that change for your teams/.test(sheet));
-  check('keeps sensitive news as background only', /don’t raise it/.test(sheet) && !/I read about the fine/.test(sheet));
+  check('shows news with a way to bring it up', /joins a payments scheme/.test(sheet) && /What does that change for your teams/.test(sheet)); check('keeps sensitive news as background only', /don’t raise it/.test(sheet) && !/I read about the fine/.test(sheet));
   check('drops unrelated headlines and unsafe links', !/Unrelated|bad link/.test(prompt) && (await S()).brief.draft.news.length === 2);
-  check('shows the company page', /The company/.test(sheet));
-  await p.click('#tocall'); await p.click('#steps [data-step="1"]'); check('puts usable news in the script', /What does that change/.test(await p.innerText('.first')) && !/fine/.test(await p.innerText('.first')));
-  await p.click('#steps [data-step="2"]'); check('has no note boxes in the way', !(await p.isVisible('#n-problem')));
-  const one = await now(); check('starts with a question written for them', /stretched thinnest/.test(one), one);
-  await p.click('[data-asked]'); const two = await now(); check('moves to the next question', two !== one && await p.isChecked('#q-blocked-x2'));
-  await p.click('[data-heard]:has-text("The scheme eats our capacity")'); check('follows up on what this person said', /hand over first/.test(await now()));
-  check('drops follow-ups with claims we can’t make', !(await p.locator('[data-heard]:has-text("Trust us")').count()));
-  await p.click('[data-asked]'); check('returns to the main questions afterwards', await now() === two);
-  await p.click('[data-heard]:has-text("Not enough people")'); check('follows up with the playbook question', /double the people/.test(await now()));
-  await p.click('[data-asked]'); check('then asks the second follow-up', /What are those people for/.test(await now()));
-  check('keeps a note of what they said', (await S()).notes.cause === 'not enough people');
-  await p.click('[data-heard]:has-text("Not enough people")'); check('a second tap undoes it', !(await S()).notes.cause && await now() === two);
-  await p.click('#mynotes summary'); await p.fill('#n-cause', 'My own words'); await p.click('[data-heard]:has-text("It’s an old system")'); check('never overwrites typed notes', (await S()).notes.cause === 'My own words');
-  await p.click('#steps [data-step="7"]'); check('uses it in the recap', /My own words/.test(await p.innerText('#say')));
-  await p.goto(p.url().replace(/#.*/, '#wrapup')); await p.fill('#w-success', 'Fewer delays'); check('lets me fill gaps after the call', /Fewer delays/.test(await p.innerText('#mail')) && /Fewer delays/.test(await p.innerText('#pipe')));
-  await p.reload(); await p.click('nav a[href="#call"]'); await p.click('#steps [data-step="2"]'); check('remembers what they said', await p.getAttribute('[data-heard]:has-text("It’s an old system")', 'aria-pressed') === 'true');
+  await p.click('#tocall'); check('opens with the script', /team models/.test(await p.innerText('#say')) && /If they ask what you do/i.test(await p.innerText('.help')));
+  const counts = []; for (let i = 1; i < 7; i++) { await go(i); counts.push((await asks()).length); } check('has two or three questions a section, thirteen in all', counts.join() === '2,3,2,2,2,2', counts);
+  await go(2); const b = await asks(); check('words them for the person where there’s evidence', /stretched thinnest/.test(b[0]) && /prove small/.test(b[1]), b); check('and uses the playbook where there isn’t', b[2] === 'What have you tried already, and what happened?', b[2]);
+  await go(1); check('drops questions without evidence', !(await asks()).join().includes('Which team shape')); await go(5); check('drops claims we can’t make', !(await asks()).join().includes('ISO'), await asks());
+  await go(1); check('has one news line to use', /What does that change/.test(await p.innerText('.news')) && !/fine/.test(await p.innerText('.news')));
+  await go(2); check('has no note boxes in the way', !(await p.isVisible('#n-problem'))); check('puts the answer written for them first', /The scheme eats our capacity/.test(await p.locator('.ift button').first().innerText()) && /hand over first/.test(await p.locator('.ift button').first().innerText())); check('shows four answers, not all of them', await p.locator('.ift button:visible').count() === 4);
+  await p.click('[data-heard]:has-text("Not enough people")'); check('a tap keeps a note', (await S()).notes.cause === 'not enough people'); await p.click('[data-heard]:has-text("Not enough people")'); check('a second tap undoes it', !(await S()).notes.cause);
+  await p.click('#mynotes summary'); await p.fill('#n-cause', 'My own words'); await p.click('[data-heard]:has-text("Not enough people")'); check('never overwrites typed notes', (await S()).notes.cause === 'My own words'); await p.check('#q-blocked-g0');
+  await go(7); check('uses notes in the recap', /My own words/.test(await p.innerText('#say'))); check('ends with a next step for them', /bring your architect in/.test(await p.innerText('.cg'))); const left = await p.innerText('#side'); check('lists only what you haven’t asked', !/stretched thinnest/.test(left) && /still competing for budget/.test(left)); await p.click('#side [data-gap="money-g0"]'); check('takes you back to it', /Money/.test(await p.innerText('.cg h2')));
+  await p.click('nav a[href="#wrapup"]'); await p.waitForSelector('#v-wrapup', {state: 'visible'}); await p.fill('#w-success', 'Fewer delays'); check('lets me fill gaps after the call', /Fewer delays/.test(await p.innerText('#mail')) && /Fewer delays/.test(await p.innerText('#pipe')));
+  const old = await open(); await prepare(old, 'Jane Example', 'example.com'); await old.waitForTimeout(1300); await old.evaluate(() => { const K = 'codest-call-sheet-1', S = JSON.parse(localStorage[K]); S.brief.draft.questions = [{step: 'blocked', q: 'An older question?', why: 'Old reason'}]; S.t += 1e6; localStorage[K] = JSON.stringify(S); localStorage['codest-call-sheet-calls-1'] = '[]'; }); await old.reload(); await old.click('#tocall'); await old.click('#steps [data-step="2"]'); check('older sheets still work', /An older question/.test(await old.innerText('.cg')));
   const wide = []; for (const w of [360, 720]) { const q = await open({}, undefined, w); await q.click('nav a[href="#call"]'); for (let i = 0; i < 8; i++) { await q.click(`#steps [data-step="${i}"]`); if (!(await q.evaluate(() => document.documentElement.scrollWidth <= innerWidth))) wide.push([w, i]); } } check('fits a phone and a tablet', !wide.length, wide);
+  if (process.env.SHOT) for (const [w, n] of [[1280, 'd'], [390, 'm']]) { const q = await open({}, undefined, w); await prepare(q, 'Jane Example', 'example.com'); await q.evaluate(() => scrollTo(0, 0)); await q.screenshot({path: `${process.env.SHOT}/g-${n}.png`, fullPage: true}); await q.click('#tocall'); await q.click('#steps [data-step="2"]'); await q.screenshot({path: `${process.env.SHOT}/c-${n}.png`, fullPage: n === 'm'}); if (n === 'd') { await q.click('nav a[href="#prep"]'); await q.click('[data-tab="back"]'); await q.screenshot({path: `${process.env.SHOT}/b-d.png`, fullPage: true}); } }
 });

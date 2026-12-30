@@ -12,8 +12,8 @@ require('./harness')('find', async ({open, prepare, check}) => {
       check('opens the profile at that company first', seen.inputs.filter(i => i.endpoint === '/linkedin.profile').length === 1);
       check('reads their posts, the company and the news', ['/linkedin.profile_posts_thin', '/linkedin.company', '/linkedin/company-posts', 'web'].every(x => seen.calls.includes(x)), seen.calls);
       check('starts the web search without waiting for LinkedIn', seen.calls.indexOf('web') < seen.calls.indexOf('/linkedin.profile'));
-      const t = await p.textContent('.sheet'); check('writes a plan from the playbook', /Find who owns the rollout/.test(t) && /is there a panel/.test(t) && /already have technology partners/.test(t) && /Kotlin/.test(t) && /Pat Placeholder/.test(t));
-      check('drops plan items that don’t exist', S.brief.draft.plan.gaps.length === 1 && S.brief.draft.plan.objections.length === 1 && S.brief.research.others.length === 1);
+      const t = await p.textContent('.sheet'); check('puts the research in the background', /already have technology partners/.test(t) && /Kotlin/.test(t) && /Pat Placeholder/.test(t));
+      check('drops items that don’t exist', S.brief.draft.plan.objections.length === 1 && S.brief.research.others.length === 1);
       check('flags a website that doesn’t match', /typed examplebank\.com/.test(t));
       await p.click('#tocall'); await p.click('#they'); check('puts likely objections first', /technology partners/.test(await p.locator('#objs summary').first().innerText()));
     })().catch(e => check('main flow: ' + e.message.split('\n')[0], false)),
