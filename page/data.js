@@ -54,7 +54,7 @@ const STEPS = [
   good:'Named steps, owners, criteria and realistic dates.',
   bad:'“I’ll decide”, from someone who doesn’t hold the budget.', fix:'Ask: “Who would we need to convince if the budget were questioned?”',
   bridge:()=>'Let me play back what I’ve heard.', notes:['people','process','comp']},
- {id:'close', tab:'Close', name:'Recap and next step', goal:'They correct your recap, then you book one dated step before you hang up.',
+ {id:'close', tab:'Close', last:true, name:'Recap and next step', goal:'They correct your recap, then you book one dated step before you hang up.',
   ask:['What would you add or change?','Who should join the next conversation?','Can we book it now?'],
   dig:['What does the proposal need to contain for you to take it to whoever signs?','What will you do with it once you have it?'],
   good:'They correct something, then book a meeting that brings in someone new.',

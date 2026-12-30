@@ -3,7 +3,7 @@ require('./harness')('pipedrive', async ({open, check, Store}) => {
   const st = new Store(), p = await open({}, st); await find(p);
   check('lists people at the company', await p.locator('#crmres li').count() === 3);
   for (let i = 0; i < 3; i++) await p.locator('[data-pick]').first().click();
-  await p.waitForFunction(() => [...document.querySelectorAll('#calls li')].filter(l => /Ready/.test(l.textContent)).length === 3);
+  await p.waitForFunction(() => [...document.querySelectorAll('#calls li')].filter(l => /: ready/.test(l.textContent)).length === 3);
   check('prepares a queue of three', true);
   await p.waitForTimeout(1500); check('saves each one privately', st.docs.size === 3 && await p.evaluate(() => __path) === 'data/users/u1', st.docs.size);
   const moved = await open({crmOrg: 'Exact Former Employer'}); await find(moved); await moved.locator('[data-pick]').first().click(); await moved.waitForSelector('.sheet');

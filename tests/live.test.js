@@ -1,7 +1,7 @@
 // During a call the page leads with the next question. Notes are optional.
 require('./harness')('live', async ({open, prepare, check}) => {
   const p = await open(), now = () => p.innerText('#nowq'), S = () => p.evaluate(() => JSON.parse(localStorage['codest-call-sheet-1']));
-  await prepare(p, 'Jane Example', 'example.com'); const sheet = await p.innerText('.sheet'), prompt = await p.evaluate(() => __prompts.at(-1));
+  await prepare(p, 'Jane Example', 'example.com'); const sheet = await p.textContent('.sheet'), prompt = await p.evaluate(() => __prompts.at(-1));
   check('shows news with a way to bring it up', /joins a payments scheme/.test(sheet) && /What does that change for your teams/.test(sheet));
   check('keeps sensitive news as background only', /don’t raise it/.test(sheet) && !/I read about the fine/.test(sheet));
   check('drops unrelated headlines and unsafe links', !/Unrelated|bad link/.test(prompt) && (await S()).brief.draft.news.length === 2);
