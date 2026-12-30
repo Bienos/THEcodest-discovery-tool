@@ -28,7 +28,7 @@ async function start(cfg) {
       }
       if (at === '/logout' && m === 'POST') return reply(303, '', {location: '/login', 'set-cookie': auth.clear});
       if (!who) return at.startsWith('/api/') ? out({error: 'session_expired'}, 401) : reply(303, '', {location: '/login'});
-      if (at === '/api/me' && m === 'GET') return out({name: who, saves: !!calls, ai: !!ask});
+      if (at === '/api/me' && m === 'GET') { if (!url.searchParams.has('again')) console.log(JSON.stringify({opened: who, saving: calls ? 'database' : store ? 'waiting for the database' : 'browser'})); return out({name: who, saves: !!calls, soon: !!store && !calls, ai: !!ask}); }
       if (at === '/api/ask' && m === 'POST') {
         if (!ask) return out({error: 'sampling_disabled'});
         const b = JSON.parse(await read(req, 2e5)); if (typeof b.prompt !== 'string' || !b.prompt.trim()) return out({error: 'bad_request'}, 400);

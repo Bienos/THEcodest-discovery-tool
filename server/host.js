@@ -26,5 +26,7 @@
     }
   })};
   const me = send('/api/me', null, undefined, 'GET');
-  window.claude = {hosted: true, use: async name => { const m = await me; return {sample: m.ai ? sample : null, mcp, db: m.saves ? db : null, user: {id: async () => m.name}}[name] ?? null; }};
+  // The database can connect after the page opens, so keep asking until it has.
+  const ready = me.then(async m => { while (m.soon) { await new Promise(r => setTimeout(r, 15000)); m = await send('/api/me?again', null, undefined, 'GET').catch(() => m); } return m.saves ? db : null; });
+  window.claude = {hosted: true, use: async name => { if (name === 'db') return ready; const m = await me; return {sample: m.ai ? sample : null, mcp, user: {id: async () => m.name}}[name] ?? null; }};
 }

@@ -10,7 +10,7 @@ const lib=()=>CALLS;
 const keep=c=>!c.demo&&c.id!=='example'&&!!label(c);
 const wait=new Map(),busy=new Set(),gone=new Set();let localT=0;
 const saveLocal=()=>{clearTimeout(localT);localT=0;let l=[...CALLS].sort((a,b)=>b.t-a.t).slice(0,60);while(l.length)try{localStorage.setItem(LIB,JSON.stringify(l));return}catch{l=l.slice(0,l.length>>1)}try{localStorage.removeItem(LIB)}catch{}};
-const syncNote=()=>{const t=wait.size||busy.size?'Saving…':{ok:'Saved',full:'Storage is full. Remove some old calls.',local:'Saved in this browser only'}[synced]||'Saved in this browser';document.querySelectorAll('.sync').forEach(e=>{if(e.textContent!==t)e.textContent=t})};
+const syncNote=()=>{const t=wait.size||busy.size?'Saving…':{ok:'Saved to your account',full:'Storage is full. Remove some old calls.',local:'Saved in this browser only'}[synced]||'Saved in this browser';document.querySelectorAll('.sync').forEach(e=>{if(e.textContent!==t)e.textContent=t})};
 async function push(c){
   clearTimeout(wait.get(c.id));wait.delete(c.id);if(!col||gone.has(c.id))return syncNote();
   if(busy.has(c.id)){wait.set(c.id,setTimeout(()=>push(c),600));return}
@@ -248,9 +248,9 @@ const day=t=>t?new Date(t).toLocaleDateString('en-GB',{day:'numeric',month:'shor
 const matches=p=>{const h=[p.name,p.title,p.company,p.industry,p.sector,p.hq,p.stack,p.next,p.problem,SIZE[p.group],FIT[p.fit],STATUS[p.status],KIT[p.stage].n].join(' ').toLowerCase();return listQ.toLowerCase().split(/\s+/).every(w=>h.includes(w))};
 function callList(){const e=$('callbox');if(!e)return;const all=people(),L=all.filter(matches),max=listAll||listQ?L.length:60;
   if(!all.length){e.innerHTML='<h2>People</h2><p class="lead">Everyone you search for is saved here and sorted for you.</p>';return}
-  if(!$('calls'))e.innerHTML=`<div class="phead"><h2 id="callh"></h2><div class="end"><button data-out="copy">Copy for Google Sheets</button><button data-out="file">Download as CSV</button></div></div>
+  if(!$('calls'))e.innerHTML=`<div class="phead"><div><h2 id="callh"></h2><span class="sync"></span></div><div class="end"><button data-out="copy">Copy for Google Sheets</button><button data-out="file">Download as CSV</button></div></div>
   <div class="ptools"><input id="listq" type="search" aria-label="Search your people" placeholder="Search by name, company, technology or notes" value="${esc(listQ)}"><label for="groupby">Sort into</label><select id="groupby">${Object.entries(GROUPS).map(([k,g])=>`<option value="${k}"${k===groupBy?' selected':''}>${g[0]}</option>`).join('')}</select></div><div id="calls"></div>`;
-  $('callh').textContent=`People (${all.length})`;
+  $('callh').textContent=`People (${all.length})`;syncNote();
   const [,of,order]=GROUPS[groupBy],G=new Map();for(const p of L.slice(0,max)){const k=of(p);G.has(k)?G.get(k).push(p):G.set(k,[p])}
   const names=order?order.filter(k=>G.has(k)):[...G.keys()].sort();
   const row=p=>`<li class="${p.status}"><div><b>${esc(p.name)}</b><span>${esc(p.title)}</span></div><div><b>${esc(p.company)}</b><span>${esc([p.industry,p.size&&`${p.size} people`].filter(Boolean).join(', '))}</span></div>
